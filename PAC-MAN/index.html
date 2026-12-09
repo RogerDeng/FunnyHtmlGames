@@ -1,395 +1,2221 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
-
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>小精靈 PAC-MAN</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>PAC-MAN 經典小精靈 ─ 街機重製版</title>
+    <meta name="description" content="經典小精靈 PAC-MAN 網頁街機遊戲，完美復刻正統幽靈 AI、迷宮物理、復古合成音效，同時支援電腦鍵盤與手機行動裝置觸控/手勢操作。">
+    
+    <!-- Google Fonts: 8-bit Arcade & Modern Cyberpunk -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+
     <style>
-        body {
+        :root {
+            --bg: #04060d;
+            --panel: #0a0f1d;
+            --panel-border: #162444;
+            --neon-blue: #223cff;
+            --neon-blue-glow: rgba(34, 60, 255, 0.6);
+            --pacman-yellow: #ffe600;
+            --blinky-red: #ff2222;
+            --pinky-pink: #ff85d0;
+            --inky-cyan: #00ffff;
+            --clyde-orange: #ff9d24;
+            --pellet-color: #ffb8ae;
+            --text-main: #f0f4ff;
+            --text-dim: #7f93b5;
+        }
+
+        * {
+            box-sizing: border-box;
             margin: 0;
-            background: #0a0a14;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg);
+            color: var(--text-main);
+            font-family: 'Press Start 2P', 'Chakra Petch', monospace, sans-serif;
+            touch-action: none;
+        }
+
+        /* 復古街機背景與網格 */
+        .arcade-container {
             display: flex;
             flex-direction: column;
             align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            font-family: 'Courier New', monospace;
-            color: #fff
-        }
-
-        h1 {
-            color: #ffe600;
-            letter-spacing: 10px;
-            margin: 10px 0 6px;
-            text-shadow: 0 0 12px #ffe60088;
-            font-size: 26px
-        }
-
-        #hud {
-            display: flex;
-            gap: 20px;
-            width: 460px;
-            max-width: 92vw;
             justify-content: space-between;
-            padding: 4px;
-            color: #7df;
-            font-size: 15px
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            padding: 8px 12px 12px 12px;
+            background: radial-gradient(circle at 50% 30%, #0e162e 0%, #04060d 75%);
+            position: relative;
         }
 
-        #hud b {
-            color: #ffe600
+        /* 頂部功能與儀表板 */
+        .top-bar {
+            width: 100%;
+            max-width: 580px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 4px 6px;
+            margin-bottom: 4px;
+            z-index: 10;
         }
 
-        canvas {
-            border: 3px solid #2121de;
+        .game-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 16px;
+            color: var(--pacman-yellow);
+            text-shadow: 0 0 10px rgba(255, 230, 0, 0.7), 0 0 20px rgba(255, 180, 0, 0.4);
+            letter-spacing: 1px;
+        }
+
+        .game-title .mini-pac {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--pacman-yellow);
+            clip-path: polygon(100% 0%, 50% 50%, 100% 100%, 0% 100%, 0% 0%);
+            animation: chompMini 0.4s infinite alternate ease-in-out;
+        }
+
+        @keyframes chompMini {
+            0% { clip-path: polygon(100% 0%, 50% 50%, 100% 100%, 0% 100%, 0% 0%); }
+            100% { clip-path: polygon(100% 35%, 50% 50%, 100% 65%, 0% 100%, 0% 0%); }
+        }
+
+        .quick-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-icon {
+            background: #0e172e;
+            border: 1px solid #1f325e;
+            color: var(--text-main);
+            padding: 6px 10px;
             border-radius: 6px;
-            box-shadow: 0 0 26px #2121de55;
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.15s ease;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+        }
+
+        .btn-icon:hover, .btn-icon:active {
+            background: #1c2c58;
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 10px var(--neon-blue-glow);
+            transform: translateY(-1px);
+        }
+
+        /* 遊戲畫布框 (Cabinet Frame) */
+        .viewport-wrapper {
+            position: relative;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 580px;
+            min-height: 0;
+        }
+
+        .screen-bezel {
+            position: relative;
             background: #000;
-            max-width: 92vw
+            border-radius: 12px;
+            padding: 6px;
+            border: 2px solid #18284c;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.9), inset 0 0 15px rgba(34, 60, 255, 0.25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            max-width: 100%;
+            max-height: 100%;
         }
 
-        .life {
-            color: #ffe600;
-            font-size: 17px;
-            margin-right: 2px
+        #gameCanvas {
+            display: block;
+            background-color: #000;
+            border-radius: 6px;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+            max-width: 100%;
+            max-height: calc(100vh - 225px);
+            object-fit: contain;
+            aspect-ratio: 28 / 36;
         }
 
-        #tip {
-            color: #8899cc;
+        /* CRT 掃描線光柵濾鏡 (可開關) */
+        .crt-overlay {
+            position: absolute;
+            inset: 6px;
+            border-radius: 6px;
+            pointer-events: none;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%);
+            background-size: 100% 4px;
+            z-index: 5;
+            opacity: 0.75;
+            transition: opacity 0.2s;
+        }
+
+        .crt-overlay.disabled {
+            opacity: 0;
+        }
+
+        /* 畫面提示遮罩 (READY / PAUSE / GAME OVER / START) */
+        .overlay-card {
+            position: absolute;
+            inset: 0;
+            background: rgba(4, 6, 13, 0.88);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            border-radius: 10px;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .overlay-card.show {
+            display: flex;
+            animation: fadeIn 0.2s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.96); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        .overlay-card h2 {
+            font-size: 22px;
+            margin-bottom: 10px;
+            letter-spacing: 2px;
+        }
+
+        .overlay-card p {
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 14px;
+            color: var(--text-dim);
+            line-height: 1.6;
+            margin-bottom: 16px;
+            max-width: 320px;
+        }
+
+        /* 街機幽靈角色簡介 (Attract Mode) */
+        .ghost-roster {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin: 10px 0 14px 0;
+            background: rgba(10, 15, 30, 0.75);
+            border: 1px solid #1c2b50;
+            border-radius: 8px;
+            padding: 8px 14px;
+            width: 100%;
+            max-width: 300px;
+        }
+
+        .roster-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 10px;
+            letter-spacing: 1px;
+        }
+
+        .roster-ghost {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 6px 6px 0 0;
+        }
+
+        .roster-ghost.blinky { background: var(--blinky-red); box-shadow: 0 0 6px var(--blinky-red); }
+        .roster-ghost.pinky  { background: var(--pinky-pink); box-shadow: 0 0 6px var(--pinky-pink); }
+        .roster-ghost.inky   { background: var(--inky-cyan); box-shadow: 0 0 6px var(--inky-cyan); }
+        .roster-ghost.clyde  { background: var(--clyde-orange); box-shadow: 0 0 6px var(--clyde-orange); }
+
+        .ghost-nick {
+            color: #8fa5cc;
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 11px;
+            font-weight: 700;
+        }
+
+        .ghost-name {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            color: #fff;
+        }
+
+        .btn-play {
+            background: linear-gradient(135deg, #ffe600, #ff9900);
+            color: #05070e;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 13px;
+            padding: 12px 26px;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+            box-shadow: 0 0 15px rgba(255, 230, 0, 0.6);
+            transition: transform 0.15s, box-shadow 0.15s;
+        }
+
+        .btn-play:hover, .btn-play:active {
+            transform: scale(1.06);
+            box-shadow: 0 0 25px rgba(255, 230, 0, 0.9);
+        }
+
+        /* 底部操作控制區 (行動裝置專屬虛擬十字鍵 + 電腦提示) */
+        .bottom-controller {
+            width: 100%;
+            max-width: 580px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 6px 12px;
+            z-index: 10;
+        }
+
+        /* 虛擬 D-Pad 十字鍵 */
+        .dpad-container {
+            display: grid;
+            grid-template-columns: repeat(3, 48px);
+            grid-template-rows: repeat(3, 48px);
+            gap: 5px;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .dpad-btn {
+            background: #0d172e;
+            border: 2px solid #1e3363;
+            color: var(--pacman-yellow);
+            border-radius: 10px;
+            font-size: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            touch-action: none;
+            transition: background 0.1s, transform 0.1s, border-color 0.1s;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.5);
+        }
+
+        .dpad-btn:active, .dpad-btn.pressed {
+            background: var(--neon-blue);
+            color: #fff;
+            border-color: #657eff;
+            transform: scale(0.92);
+            box-shadow: 0 0 12px var(--neon-blue-glow);
+        }
+
+        .dpad-btn.up { grid-column: 2; grid-row: 1; }
+        .dpad-btn.left { grid-column: 1; grid-row: 2; }
+        .dpad-btn.center {
+            grid-column: 2;
+            grid-row: 2;
+            background: #090e1c;
+            border: 1px solid #14213d;
+            border-radius: 50%;
+            pointer-events: none;
+            font-size: 8px;
+            color: #4a5d80;
+        }
+        .dpad-btn.right { grid-column: 3; grid-row: 2; }
+        .dpad-btn.down { grid-column: 2; grid-row: 3; }
+
+        /* 輔助操作按鈕與提示 */
+        .control-side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            align-items: flex-end;
+        }
+
+        .desk-hints {
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 11px;
+            color: var(--text-dim);
+            text-align: right;
+            line-height: 1.5;
+        }
+
+        .desk-hints kbd {
+            background: #142242;
+            border: 1px solid #283e6b;
+            color: var(--text-main);
+            padding: 2px 5px;
+            border-radius: 4px;
+            font-size: 10px;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-act {
+            background: #101c38;
+            border: 1px solid #203566;
+            color: var(--text-main);
+            font-family: 'Chakra Petch', sans-serif;
             font-size: 12px;
-            margin-top: 10px;
-            text-align: center
+            font-weight: 700;
+            padding: 8px 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .btn-act:hover, .btn-act:active {
+            background: #192c5a;
+            border-color: var(--neon-blue);
+            transform: scale(0.96);
+        }
+
+        /* 說明 Modal */
+        .modal-help {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.85);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            padding: 16px;
+        }
+
+        .modal-help.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #0a1124;
+            border: 2px solid #213563;
+            border-radius: 14px;
+            max-width: 440px;
+            width: 100%;
+            padding: 24px;
+            box-shadow: 0 0 30px rgba(34, 60, 255, 0.4);
+        }
+
+        .modal-content h3 {
+            font-size: 16px;
+            color: var(--pacman-yellow);
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .ghost-guide {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 16px;
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 12px;
+        }
+
+        .ghost-item {
+            background: #0f1933;
+            padding: 8px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ghost-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+        }
+
+        .guide-rules {
+            font-family: 'Chakra Petch', sans-serif;
+            font-size: 12px;
+            color: #a0b4d4;
+            line-height: 1.6;
+            margin-bottom: 20px;
+        }
+
+        .guide-rules li {
+            margin-left: 18px;
+            margin-bottom: 6px;
+        }
+
+        .btn-close-modal {
+            width: 100%;
+            background: #1a2a50;
+            border: 1px solid #365394;
+            color: #fff;
+            padding: 10px;
+            border-radius: 8px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        /* 針對窄螢幕與手機優化 */
+        @media (max-width: 480px) {
+            .arcade-container {
+                padding: 4px 6px 8px 6px;
+            }
+            .game-title {
+                font-size: 13px;
+            }
+            .desk-hints {
+                display: none;
+            }
+            .bottom-controller {
+                justify-content: space-around;
+                padding: 4px;
+            }
+            .dpad-container {
+                grid-template-columns: repeat(3, 52px);
+                grid-template-rows: repeat(3, 52px);
+            }
         }
     </style>
 </head>
-
 <body>
-    <h1>PAC-MAN</h1>
-    <div id="hud">
-        <span>得分 <b id="score">0</b></span>
-        <span>最高 <b id="best">0</b></span>
-        <span>過關 <b id="level">1</b></span>
-        <span id="lives"></span>
+    <div class="arcade-container" id="gameRoot">
+        <!-- 頂端控制條 -->
+        <header class="top-bar">
+            <div class="game-title">
+                <span class="mini-pac"></span>
+                <span>PAC-MAN</span>
+            </div>
+            <div class="quick-actions">
+                <button class="btn-icon" id="btnSound" title="聲音切換">🔊 音效</button>
+                <button class="btn-icon" id="btnCrt" title="CRT濾鏡">📺 CRT</button>
+                <button class="btn-icon" id="btnHelp" title="遊戲說明">❓ 說明</button>
+                <button class="btn-icon" id="btnFs" title="全螢幕">⛶</button>
+            </div>
+        </header>
+
+        <!-- 遊戲主視口 -->
+        <main class="viewport-wrapper">
+            <div class="screen-bezel">
+                <canvas id="gameCanvas" width="560" height="720"></canvas>
+                <div class="crt-overlay" id="crtEffect"></div>
+
+                <!-- 遊戲開始 / 結束 / 暫停遮罩 -->
+                <div class="overlay-card show" id="startOverlay">
+                    <h2 style="color: var(--pacman-yellow); text-shadow: 0 0 15px rgba(255,230,0,0.8);">PAC-MAN</h2>
+                    <div class="ghost-roster">
+                        <div class="roster-item"><span class="roster-ghost blinky"></span> <span class="ghost-nick">"SHADOW"</span> <span class="ghost-name">BLINKY</span></div>
+                        <div class="roster-item"><span class="roster-ghost pinky"></span> <span class="ghost-nick">"SPEEDY"</span> <span class="ghost-name">PINKY</span></div>
+                        <div class="roster-item"><span class="roster-ghost inky"></span> <span class="ghost-nick">"BASHFUL"</span> <span class="ghost-name">INKY</span></div>
+                        <div class="roster-item"><span class="roster-ghost clyde"></span> <span class="ghost-nick">"POKEY"</span> <span class="ghost-name">CLYDE</span></div>
+                    </div>
+                    <p style="margin: 8px 0 14px 0;">街機原版 28×31 迷宮重製<br><span style="color: var(--pacman-yellow); font-size: 12px;">電腦鍵盤 / 手機觸控手勢雙用</span></p>
+                    <button class="btn-play" id="btnStartGame">START GAME</button>
+                </div>
+
+                <div class="overlay-card" id="pauseOverlay">
+                    <h2 style="color: #3b82f6;">GAME PAUSED</h2>
+                    <p>遊戲已暫停，隨時可繼續冒險</p>
+                    <button class="btn-play" id="btnResumeGame">RESUME</button>
+                </div>
+
+                <div class="overlay-card" id="gameOverOverlay">
+                    <h2 style="color: var(--blinky-red);">GAME OVER</h2>
+                    <p id="finalScoreText">得分: 0<br>最高分: 0</p>
+                    <button class="btn-play" id="btnRestartGame">PLAY AGAIN</button>
+                </div>
+            </div>
+        </main>
+
+        <!-- 底部控制器 (手機觸控十字鍵 + 電腦提示) -->
+        <footer class="bottom-controller">
+            <!-- 虛擬 D-Pad -->
+            <div class="dpad-container" id="dpad">
+                <button class="dpad-btn up" data-dir="UP" id="dpadUp" aria-label="Up">▲</button>
+                <button class="dpad-btn left" data-dir="LEFT" id="dpadLeft" aria-label="Left">◀</button>
+                <div class="dpad-btn center">●</div>
+                <button class="dpad-btn right" data-dir="RIGHT" id="dpadRight" aria-label="Right">▶</button>
+                <button class="dpad-btn down" data-dir="DOWN" id="dpadDown" aria-label="Down">▼</button>
+            </div>
+
+            <!-- 右側功能與提示 -->
+            <div class="control-side-panel">
+                <div class="action-buttons">
+                    <button class="btn-act" id="btnPauseToggle">⏸ 暫停</button>
+                    <button class="btn-act" id="btnReset">↺ 重來</button>
+                </div>
+                <div class="desk-hints">
+                    鍵盤：<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 或 <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd><br>
+                    暫停：<kbd>Space</kbd> ｜ 手機支援全螢幕滑動手勢
+                </div>
+            </div>
+        </footer>
     </div>
-    <canvas id="game"></canvas>
-    <div id="tip">方向鍵 / WASD 移動 ・ Enter 開始/重來 ・ P 暫停 ・ 手機可滑動</div>
+
+    <!-- 遊戲玩法說明彈窗 -->
+    <div class="modal-help" id="helpModal">
+        <div class="modal-content">
+            <h3>經典小精靈指南</h3>
+            <div class="ghost-guide">
+                <div class="ghost-item">
+                    <div class="ghost-dot" style="background: var(--blinky-red);"></div>
+                    <span>Blinky (紅): 直線追擊</span>
+                </div>
+                <div class="ghost-item">
+                    <div class="ghost-dot" style="background: var(--pinky-pink);"></div>
+                    <span>Pinky (粉): 前方伏擊</span>
+                </div>
+                <div class="ghost-item">
+                    <div class="ghost-dot" style="background: var(--inky-cyan);"></div>
+                    <span>Inky (青): 雙人包夾</span>
+                </div>
+                <div class="ghost-item">
+                    <div class="ghost-dot" style="background: var(--clyde-orange);"></div>
+                    <span>Clyde (橘): 膽小徘徊</span>
+                </div>
+            </div>
+            <ul class="guide-rules">
+                <li>🟡 <strong>普通豆豆</strong>：每顆 10 分。</li>
+                <li>🌟 <strong>能量大力丸</strong>：50 分，幽靈受驚變藍，吃幽靈依序可得 200/400/800/1600 分！</li>
+                <li>🍒 <strong>水果獎勵</strong>：吃滿 70 及 170 顆豆時出現在鬼屋下方。</li>
+                <li>🌀 <strong>左右隧道</strong>：左右相通，幽靈在隧道中會減速！</li>
+                <li>📱 <strong>手機操作</strong>：使用下方虛擬十字鍵，或在畫面上直接<strong>滑動手勢</strong>。</li>
+            </ul>
+            <button class="btn-close-modal" id="btnCloseHelp">知道了 (OK)</button>
+        </div>
+    </div>
+
+    <!-- 遊戲核心邏輯腳本 -->
     <script>
+    (function() {
         'use strict';
-        const TS = 24, COLS = 19, ROWS = 21;
-        const canvas = document.getElementById('game');
-        canvas.width = COLS * TS; canvas.height = ROWS * TS;
-        const ctx = canvas.getContext('2d');
 
-        const DEFS = [
-            ["########", "#"], ["o..#....", "."], [".##.##.#", "#"], ["........", "."],
-            [".#....#.", "."], [".#.##.#.", "."], [".#....#.", "."], ["..##..##", " "],
-            ["........", " "], ["......##", " "], ["......# ", " "], ["......##", "#"],
-            ["..##..##", "."], [".#.##.#.", "."], [".#....#.", "."], ["........", "."],
-            [".##.##.#", "#"], ["o..#....", "."], ["........", "."], [".##.##.#", "#"],
-            ["########", "#"]];
-
-        let grid = [], pellets = new Set(), powers = new Set();
-        function buildLevel() {
-            grid = DEFS.map(([L, C]) => "#" + L + C + [...L].reverse().join("") + "#");
-            pellets.clear(); powers.clear();
-            for (let y = 0; y < ROWS; y++)for (let x = 0; x < COLS; x++) {
-                const c = grid[y][x];
-                if (c === '.') pellets.add(x + ',' + y);
-                if (c === 'o') { pellets.add(x + ',' + y); powers.add(x + ',' + y); }
-            }
-        }
-        const isWall = (x, y) => x < 0 || y < 0 || x >= COLS || y >= ROWS || grid[y][x] === '#';
-
-        let wallPath = null;
-        function buildWallPath() {
-            wallPath = new Path2D();
-            for (let y = 0; y < ROWS; y++)for (let x = 0; x < COLS; x++) {
-                if (grid[y][x] !== '#') continue;
-                const X = x * TS, Y = y * TS;
-                if (!isWall(x - 1, y)) { wallPath.moveTo(X, Y); wallPath.lineTo(X, Y + TS); }
-                if (!isWall(x + 1, y)) { wallPath.moveTo(X + TS, Y); wallPath.lineTo(X + TS, Y + TS); }
-                if (!isWall(x, y - 1)) { wallPath.moveTo(X, Y); wallPath.lineTo(X + TS, Y); }
-                if (!isWall(x, y + 1)) { wallPath.moveTo(X, Y + TS); wallPath.lineTo(X + TS, Y + TS); }
-            }
-        }
-
-        const DV = [{ x: 0, y: -1 }, { x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }];
-        const CTR = (g) => g * TS + TS / 2;
-        const cellOf = (v) => Math.round((v - TS / 2) / TS);
-        const DOOR = { x: CTR(9), y: CTR(9) };
-        const CORNERS = [{ x: CTR(17), y: CTR(0) }, { x: CTR(0), y: CTR(0) }, { x: CTR(17), y: CTR(20) }, { x: CTR(0), y: CTR(20) }];
-
-        const pac = { x: CTR(9), y: CTR(8), dir: null, next: null };
-
-        const GDEF = [
-            { name: 0, color: '#ff2222', sx: 9, sy: 3, rel: 0, dir0: 3 },
-            { name: 1, color: '#ff9ff5', sx: 9, sy: 9, rel: 1.5, dir0: 0 },
-            { name: 2, color: '#33ffff', sx: 9, sy: 9, rel: 3.5, dir0: 0 },
-            { name: 3, color: '#ffb847', sx: 9, sy: 9, rel: 6, dir0: 0 }];
-        let ghosts = GDEF.map(d => ({ ...d, x: CTR(d.sx), y: CTR(d.sy), tx: CTR(d.sx), ty: CTR(d.sy), dir: d.dir0, state: 'normal', release: d.rel }));
-
-        let score = 0, lives = 3, level = 1, state = 'ready', stateTimer = 0;
-        let frightTimer = 0, scatter = false, scatterTimer = 7, combo = 0, perfT = 0;
-        let best = +(localStorage.getItem('pac-best') || 0);
-        const $ = id => document.getElementById(id);
-        function updateHud() {
-            $('score').textContent = score; $('best').textContent = Math.max(best, score);
-            $('level').textContent = level;
-            $('lives').innerHTML = '';
-            for (let i = 0; i < Math.max(0, lives); i++) { const s = document.createElement('span'); s.className = 'life'; s.textContent = '☻'; $('lives').appendChild(s); }
-        }
-        function setTarget(g) {
-            const gx = cellOf(g.x), gy = cellOf(g.y), d = DV[g.dir];
-            g.tx = CTR(gx + d.x); g.ty = CTR(gy + d.y);
-        }
-        function resetPositions() {
-            pac.x = CTR(9); pac.y = CTR(8); pac.dir = null; pac.next = null;
-            ghosts.forEach(g => { g.x = CTR(g.sx); g.y = CTR(g.sy); g.dir = g.dir0; g.state = 'normal'; g.release = g.rel; setTarget(g); });
-            frightTimer = 0; scatter = false; scatterTimer = 7; combo = 0;
-        }
-        function startGame() { score = 0; lives = 3; level = 1; buildLevel(); buildWallPath(); resetPositions(); updateHud(); state = 'playing'; }
-
-        let AC = null, master = null, wakaFlip = false, lastWaka = 0;
-        function initAudio() {
-            if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.9; master.connect(AC.destination); } catch (e) { } }
-            if (AC && AC.state === 'suspended') AC.resume();
-        }
-        function beep(f, d, type = 'square', v = 0.12, delay = 0, slide = 0) {
-            if (!AC || !master) return;
-            const t0 = AC.currentTime + delay;
-            const o = AC.createOscillator(), g = AC.createGain();
-            o.type = type; o.frequency.setValueAtTime(f, t0);
-            if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, f + slide), t0 + d);
-            g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + d);
-            o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + d + 0.02);
-        }
-        const sWaka = () => { const n = performance.now(); if (n - lastWaka < 90) return; lastWaka = n; wakaFlip = !wakaFlip; beep(wakaFlip ? 540 : 360, 0.08, 'square', 0.10); };
-        const sEat = () => [440, 550, 660, 880].forEach((f, i) => beep(f, 0.10, 'square', 0.12, i * 0.09));
-        const sDie = () => beep(620, 0.9, 'sawtooth', 0.14, 0, -540);
-        const sPow = () => beep(180, 0.4, 'sawtooth', 0.12, 0, 90);
-        const sWin = () => [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.16, 'square', 0.12, i * 0.13));
-
-        function targetOf(g) {
-            if (g.state === 'eaten') return DOOR;
-            if (g.state === 'frightened') return null;
-            if (scatter) return CORNERS[g.name];
-            const d = DV[pac.dir == null ? 1 : pac.dir];
-            switch (g.name) {
-                case 0: return { x: pac.x, y: pac.y };
-                case 1: return { x: pac.x + d.x * 4 * TS, y: pac.y + d.y * 4 * TS };
-                case 2: {
-                    const px = pac.x + d.x * 2 * TS, py = pac.y + d.y * 2 * TS;
-                    return { x: px * 2 - ghosts[0].x, y: py * 2 - ghosts[0].y };
-                }
-                case 3: return Math.hypot(g.x - pac.x, g.y - pac.y) > 8 * TS ? { x: pac.x, y: pac.y } : CORNERS[3];
-            }
-        }
-        function chooseDir(g) {
-            const gx = cellOf(g.x), gy = cellOf(g.y), rev = (g.dir + 2) % 4;
-            const t = targetOf(g);
-            const score = d => {
-                const tx = CTR(gx + DV[d].x), ty = CTR(gy + DV[d].y);
-                if (t == null) return Math.random() * 1000;
-                return Math.hypot(tx - t.x, ty - t.y) - (d === g.dir ? 3 : 0);
-            };
-            let best = -1, bd = Infinity;
-            for (let d = 0; d < 4; d++) {
-                if (d === rev) continue;
-                if (isWall(gx + DV[d].x, gy + DV[d].y)) continue;
-                const s = score(d);
-                if (s < bd) { bd = s; best = d; }
-            }
-            if (best === -1) best = rev;   // 死路脱困：往回走
-            g.dir = best;
-        }
-        function startFright() {
-            frightTimer = Math.max(2, 7 - level * 0.5); combo = 0;
-            ghosts.forEach(g => { if (g.state !== 'eaten') g.state = 'frightened'; });
-            sPow();
-        }
-        function stepGhost(g, speed, dt) {
-            const dx = g.tx - g.x, dy = g.ty - g.y;
-            const dist = Math.hypot(dx, dy), step = speed * dt * 60;
-            if (dist <= step) {
-                g.x = g.tx; g.y = g.ty;
-                if (g.state === 'eaten') {
-                    if (cellOf(g.x) === 9 && cellOf(g.y) === 9) {
-                        g.state = 'normal'; g.x = CTR(9); g.y = CTR(10); g.dir = 0; g.release = 2; setTarget(g);
-                    } else { chooseDir(g); setTarget(g); }
-                } else { chooseDir(g); setTarget(g); }
-            } else {
-                g.x += dx / dist * step; g.y += dy / dist * step;
-            }
-        }
-        function movePac(speed, dt) {
-            if (pac.dir == null) return;
-            const [dx, dy] = [DV[pac.dir].x, DV[pac.dir].y];
-            let nx = pac.x + dx * speed * dt * 60, ny = pac.y + dy * speed * dt * 60;
-            const gx = Math.floor(pac.x / TS), gy = Math.floor(pac.y / TS);
-            if (isWall(Math.floor(nx / TS), Math.floor(ny / TS))) {
-                if (dx > 0) nx = (gx + 1) * TS - 0.05; else if (dx < 0) nx = gx * TS + 0.05;
-                else if (dy > 0) ny = (gy + 1) * TS - 0.05; else ny = gy * TS + 0.05;
-            }
-            pac.x = nx; pac.y = ny;
-        }
-
-        function update(dt) {
-            if (state !== 'playing') return;
-            const sp = 1 + (level - 1) * 0.05;
-            const chaseT = Math.max(4, 10 - level * 0.6), scatterT = Math.max(1, 7 - level * 0.5);
-            scatterTimer -= dt;
-            if (scatterTimer <= 0) { scatter = !scatter; scatterTimer = scatter ? scatterT : chaseT; }
-            if (frightTimer > 0) {
-                frightTimer -= dt;
-                if (frightTimer <= 0) ghosts.forEach(g => { if (g.state === 'frightened') g.state = 'normal'; });
+        /* ==========================================================================
+           1. Web Audio API 合成音訊引擎 (無外部檔案依賴，零載入失敗)
+           ========================================================================== */
+        class RetroAudioEngine {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.sirenOsc = null;
+                this.sirenGain = null;
+                this.sirenTimer = null;
+                this.frightenedOsc = null;
+                this.frightenedGain = null;
             }
 
-            if (pac.dir == null && pac.next != null) pac.dir = pac.next;
-            if (pac.dir != null) {
-                if (pac.next != null && pac.next !== pac.dir) {
-                    const gx = Math.floor(pac.x / TS), gy = Math.floor(pac.y / TS);
-                    const cx = CTR(gx), cy = CTR(gy), cd = DV[pac.dir];
-                    const past = cd.x === 1 ? pac.x >= cx : cd.x === -1 ? pac.x <= cx : cd.y === 1 ? pac.y >= cy : cd.y === -1 ? pac.y <= cy : true;
-                    if ((past || pac.next === (pac.dir + 2) % 4) && !isWall(gx + DV[pac.next].x, gy + DV[pac.next].y)) {
-                        pac.dir = pac.next; pac.x = cx; pac.y = cy;
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
                     }
                 }
-                movePac(3.2 * sp, dt);
-                const k = Math.floor(pac.x / TS) + ',' + Math.floor(pac.y / TS);
-                if (pellets.has(k)) {
-                    const wasPower = powers.has(k); pellets.delete(k);
-                    if (wasPower) { score += 50; startFright(); } else { score += 10; sWaka(); }
-                    updateHud();
-                    if (pellets.size === 0) { score += 1000 * level; updateHud(); sWin(); state = 'levelup'; stateTimer = 2; }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
                 }
             }
-            for (const g of ghosts) {
-                if (g.release > 0) { g.release -= dt; continue; }
-                if (g.state === 'eaten') stepGhost(g, 7, dt);
-                else stepGhost(g, (g.state === 'frightened' ? 1.9 : 2.9) * sp, dt);
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) {
+                    this.stopAllSiren();
+                }
+                return this.isMuted;
             }
-            if (pac.dir != null) for (const g of ghosts) {
-                if (g.state === 'eaten') continue;
-                if (Math.hypot(g.x - pac.x, g.y - pac.y) < TS * 0.55) {
-                    if (g.state === 'frightened') {
-                        g.state = 'eaten'; combo = Math.min(combo + 1, 4);
-                        score += 200 * Math.pow(2, combo - 1); updateHud(); sEat();
-                    } else { state = 'dying'; stateTimer = 2; sDie(); }
-                    break;
+
+            // 經典開場旋律
+            playIntro() {
+                if (this.isMuted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const notes = [
+                    { f: 493.88, d: 0.14 }, { f: 987.77, d: 0.14 }, { f: 739.99, d: 0.14 }, { f: 622.25, d: 0.14 },
+                    { f: 987.77, d: 0.08 }, { f: 739.99, d: 0.18 }, { f: 622.25, d: 0.28 },
+                    { f: 523.25, d: 0.14 }, { f: 1046.50, d: 0.14 }, { f: 783.99, d: 0.14 }, { f: 659.25, d: 0.14 },
+                    { f: 1046.50, d: 0.08 }, { f: 783.99, d: 0.18 }, { f: 659.25, d: 0.28 },
+                    { f: 493.88, d: 0.14 }, { f: 987.77, d: 0.14 }, { f: 739.99, d: 0.14 }, { f: 622.25, d: 0.14 },
+                    { f: 987.77, d: 0.08 }, { f: 739.99, d: 0.18 }, { f: 622.25, d: 0.28 },
+                    { f: 622.25, d: 0.08 }, { f: 659.25, d: 0.08 }, { f: 698.46, d: 0.08 },
+                    { f: 739.99, d: 0.08 }, { f: 783.99, d: 0.08 }, { f: 830.61, d: 0.08 },
+                    { f: 880.00, d: 0.08 }, { f: 987.77, d: 0.28 }
+                ];
+
+                let now = this.ctx.currentTime + 0.05;
+                for (const n of notes) {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now);
+
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.d - 0.01);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now);
+                    osc.stop(now + n.d);
+                    now += n.d;
+                }
+            }
+
+            // 吃豆豆聲音 (高低音輪流交替)
+            playChomp(isHigh) {
+                if (this.isMuted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const now = this.ctx.currentTime;
+
+                osc.type = 'triangle';
+                const startFreq = isHigh ? 440 : 260;
+                const endFreq = isHigh ? 220 : 130;
+
+                osc.frequency.setValueAtTime(startFreq, now);
+                osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.07);
+
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.07);
+            }
+
+            // 吃幽靈 (快速爬升音)
+            playEatGhost() {
+                if (this.isMuted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                const now = this.ctx.currentTime;
+
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.exponentialRampToValueAtTime(1400, now + 0.35);
+
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            // 吃水果
+            playEatFruit() {
+                if (this.isMuted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                [880, 1320].forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.1);
+
+                    gain.gain.setValueAtTime(0.2, now + idx * 0.1);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.1 + 0.15);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(now + idx * 0.1);
+                    osc.stop(now + idx * 0.1 + 0.15);
+                });
+            }
+
+            // 陣亡音效 (經典下降音調連擊 + 啵聲)
+            playDeath() {
+                if (this.isMuted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                this.stopAllSiren();
+                const now = this.ctx.currentTime;
+                const freqs = [700, 660, 620, 580, 540, 500, 460, 420, 380, 340, 300, 260, 220];
+                const step = 0.07;
+
+                freqs.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    const t = now + i * step;
+
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, t);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.7, t + step);
+
+                    gain.gain.setValueAtTime(0.2, t);
+                    gain.gain.exponentialRampToValueAtTime(0.01, t + step);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    osc.start(t);
+                    osc.stop(t + step);
+                });
+
+                const popTime = now + freqs.length * step;
+                const popOsc = this.ctx.createOscillator();
+                const popGain = this.ctx.createGain();
+                popOsc.type = 'sine';
+                popOsc.frequency.setValueAtTime(120, popTime);
+                popOsc.frequency.exponentialRampToValueAtTime(40, popTime + 0.15);
+
+                popGain.gain.setValueAtTime(0.3, popTime);
+                popGain.gain.exponentialRampToValueAtTime(0.001, popTime + 0.15);
+
+                popOsc.connect(popGain);
+                popGain.connect(this.ctx.destination);
+
+                popOsc.start(popTime);
+                popOsc.stop(popTime + 0.15);
+            }
+
+            // 關卡警報警音 (Siren)
+            startSiren(speedFactor = 1) {
+                if (this.isMuted || this.sirenOsc) return;
+                this.init();
+                if (!this.ctx) return;
+
+                this.sirenOsc = this.ctx.createOscillator();
+                this.sirenGain = this.ctx.createGain();
+                this.sirenOsc.type = 'triangle';
+
+                const now = this.ctx.currentTime;
+                this.sirenOsc.frequency.setValueAtTime(140, now);
+
+                this.sirenGain.gain.setValueAtTime(0.04, now);
+                this.sirenOsc.connect(this.sirenGain);
+                this.sirenGain.connect(this.ctx.destination);
+                this.sirenOsc.start();
+
+                let step = 0;
+                this.sirenTimer = setInterval(() => {
+                    if (!this.sirenOsc || this.isMuted) return;
+                    const freq = step % 2 === 0 ? (130 * speedFactor) : (165 * speedFactor);
+                    if (this.ctx && this.sirenOsc) {
+                        this.sirenOsc.frequency.setTargetAtTime(freq, this.ctx.currentTime, 0.08);
+                    }
+                    step++;
+                }, 240 / speedFactor);
+            }
+
+            stopSiren() {
+                if (this.sirenTimer) {
+                    clearInterval(this.sirenTimer);
+                    this.sirenTimer = null;
+                }
+                if (this.sirenOsc) {
+                    try {
+                        this.sirenOsc.stop();
+                        this.sirenOsc.disconnect();
+                    } catch (e) {}
+                    this.sirenOsc = null;
+                }
+            }
+
+            startFrightenedSiren() {
+                if (this.isMuted || this.frightenedOsc) return;
+                this.init();
+                if (!this.ctx) return;
+
+                this.stopSiren();
+                this.frightenedOsc = this.ctx.createOscillator();
+                this.frightenedGain = this.ctx.createGain();
+                this.frightenedOsc.type = 'sawtooth';
+
+                const now = this.ctx.currentTime;
+                this.frightenedOsc.frequency.setValueAtTime(110, now);
+                this.frightenedGain.gain.setValueAtTime(0.05, now);
+
+                this.frightenedOsc.connect(this.frightenedGain);
+                this.frightenedGain.connect(this.ctx.destination);
+                this.frightenedOsc.start();
+            }
+
+            stopFrightenedSiren() {
+                if (this.frightenedOsc) {
+                    try {
+                        this.frightenedOsc.stop();
+                        this.frightenedOsc.disconnect();
+                    } catch (e) {}
+                    this.frightenedOsc = null;
+                }
+            }
+
+            stopAllSiren() {
+                this.stopSiren();
+                this.stopFrightenedSiren();
+            }
+        }
+
+        /* ==========================================================================
+           2. 經典街機 28×31 迷宮地圖矩陣與幾何定義
+           ========================================================================== */
+        // 0: 空地, 1: 牆面, 2: 小豆豆 (10分), 3: 大力丸 (50分), 5: 鬼屋粉紅閘門, 6: 鬼屋內部
+        const MAZE_LEFT_HALF = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1], // 0
+            [1,2,2,2,2,2,2,2,2,2,2,2,2,1], // 1
+            [1,2,1,1,1,1,2,1,1,1,1,1,2,1], // 2
+            [1,3,1,1,1,1,2,1,1,1,1,1,2,1], // 3 (大力丸)
+            [1,2,1,1,1,1,2,1,1,1,1,1,2,1], // 4
+            [1,2,2,2,2,2,2,2,2,2,2,2,2,2], // 5
+            [1,2,1,1,1,1,2,1,1,2,1,1,1,1], // 6
+            [1,2,1,1,1,1,2,1,1,2,1,1,1,1], // 7
+            [1,2,2,2,2,2,2,1,1,2,2,2,2,1], // 8
+            [1,1,1,1,1,1,2,1,1,1,1,1,0,1], // 9
+            [0,0,0,0,0,1,2,1,1,1,1,1,0,1], // 10
+            [0,0,0,0,0,1,2,1,1,0,0,0,0,0], // 11
+            [0,0,0,0,0,1,2,1,1,0,1,1,1,5], // 12 (5: 門)
+            [1,1,1,1,1,1,2,1,1,0,1,6,6,6], // 13 (6: 鬼屋)
+            [0,0,0,0,0,0,2,0,0,0,1,6,6,6], // 14 隧道
+            [1,1,1,1,1,1,2,1,1,0,1,6,6,6], // 15
+            [0,0,0,0,0,1,2,1,1,0,1,1,1,1], // 16
+            [0,0,0,0,0,1,2,1,1,0,0,0,0,0], // 17
+            [0,0,0,0,0,1,2,1,1,0,1,1,1,1], // 18
+            [1,1,1,1,1,1,2,1,1,0,1,1,1,1], // 19
+            [1,2,2,2,2,2,2,2,2,2,2,2,2,1], // 20
+            [1,2,1,1,1,1,2,1,1,1,1,1,2,1], // 21
+            [1,2,1,1,1,1,2,1,1,1,1,1,2,1], // 22
+            [1,3,2,2,1,1,2,2,2,2,2,2,2,0], // 23 (大力丸 & 小精靈起點)
+            [1,1,1,2,1,1,2,1,1,2,1,1,1,1], // 24
+            [1,1,1,2,1,1,2,1,1,2,1,1,1,1], // 25
+            [1,2,2,2,2,2,2,1,1,2,2,2,2,1], // 26
+            [1,2,1,1,1,1,1,1,1,1,1,1,2,1], // 27
+            [1,2,1,1,1,1,1,1,1,1,1,1,2,1], // 28
+            [1,2,2,2,2,2,2,2,2,2,2,2,2,2], // 29
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1]  // 30
+        ];
+
+        function createInitialMaze() {
+            const map = [];
+            for (let r = 0; r < MAZE_LEFT_HALF.length; r++) {
+                const left = MAZE_LEFT_HALF[r];
+                const right = [...left].reverse();
+                map.push([...left, ...right]);
+            }
+            return map;
+        }
+
+        const COLS = 28;
+        const ROWS = 31;
+        const TILE_SIZE = 20;
+        const CANVAS_WIDTH = COLS * TILE_SIZE; // 560
+        const CANVAS_HEIGHT = 720;
+        const MAZE_OFFSET_Y = 60;
+
+        /* 方向常量 */
+        const DIR = {
+            NONE:  { x: 0,  y: 0,  name: 'NONE' },
+            UP:    { x: 0,  y: -1, name: 'UP' },
+            DOWN:  { x: 0,  y: 1,  name: 'DOWN' },
+            LEFT:  { x: -1, y: 0,  name: 'LEFT' },
+            RIGHT: { x: 1,  y: 0,  name: 'RIGHT' }
+        };
+
+        /* ==========================================================================
+           3. 幽靈與實體系統 (Ghost AI & State Machine)
+           ========================================================================== */
+        const GHOST_STATE = {
+            IN_HOUSE: 'IN_HOUSE',
+            EXITING: 'EXITING',
+            CHASE: 'CHASE',
+            SCATTER: 'SCATTER',
+            FRIGHTENED: 'FRIGHTENED',
+            EATEN: 'EATEN'
+        };
+
+        const GHOST_NAMES = {
+            BLINKY: 'BLINKY',
+            PINKY: 'PINKY',
+            INKY: 'INKY',
+            CLYDE: 'CLYDE'
+        };
+
+        class Ghost {
+            constructor(name, color, scatterTarget, housePos) {
+                this.name = name;
+                this.color = color;
+                this.scatterTarget = scatterTarget;
+                this.housePos = housePos;
+                this.reset();
+            }
+
+            reset() {
+                this.tileX = this.housePos.x;
+                this.tileY = this.housePos.y;
+                this.x = (this.tileX + 0.5) * TILE_SIZE;
+                this.y = (this.tileY + 0.5) * TILE_SIZE;
+                this.dir = DIR.UP;
+                this.nextDir = DIR.UP;
+                this.state = this.name === GHOST_NAMES.BLINKY ? GHOST_STATE.SCATTER : GHOST_STATE.IN_HOUSE;
+                this.speed = 1.9;
+                this.bobTimer = 0;
+                this.inHouseDotsLeft = 0;
+                this.frightenedTimer = 0;
+            }
+
+            update(game, dt) {
+                this.speed = this.calculateSpeed(game);
+
+                switch (this.state) {
+                    case GHOST_STATE.IN_HOUSE:
+                        this.updateInHouse(game, dt);
+                        break;
+                    case GHOST_STATE.EXITING:
+                        this.updateExiting(game, dt);
+                        break;
+                    case GHOST_STATE.CHASE:
+                    case GHOST_STATE.SCATTER:
+                    case GHOST_STATE.FRIGHTENED:
+                    case GHOST_STATE.EATEN:
+                        this.updateMoving(game, dt);
+                        break;
+                }
+            }
+
+            calculateSpeed(game) {
+                if (this.tileY === 14 && (this.tileX <= 5 || this.tileX >= 22)) {
+                    return 1.1; // 隧道減速
+                }
+                if (this.state === GHOST_STATE.EATEN) {
+                    return 3.6; // 眼睛高速回巢
+                }
+                if (this.state === GHOST_STATE.FRIGHTENED) {
+                    return 1.25; // 受驚減速
+                }
+                if (this.name === GHOST_NAMES.BLINKY) {
+                    if (game.remainingDots <= 10) return 2.25;
+                    if (game.remainingDots <= 20) return 2.05;
+                }
+                return 1.95;
+            }
+
+            updateInHouse(game, dt) {
+                this.bobTimer += dt * 5;
+                this.y = (this.housePos.y + 0.5) * TILE_SIZE + Math.sin(this.bobTimer) * 4;
+
+                let canExit = false;
+                if (this.name === GHOST_NAMES.PINKY) canExit = true;
+                if (this.name === GHOST_NAMES.INKY && game.dotsEaten >= 30) canExit = true;
+                if (this.name === GHOST_NAMES.CLYDE && game.dotsEaten >= 60) canExit = true;
+                if (game.levelTime > 6 && this.name === GHOST_NAMES.INKY) canExit = true;
+                if (game.levelTime > 11 && this.name === GHOST_NAMES.CLYDE) canExit = true;
+
+                if (canExit) {
+                    this.state = GHOST_STATE.EXITING;
+                }
+            }
+
+            updateExiting(game, dt) {
+                const targetX = 13.5 * TILE_SIZE;
+                const targetY = 11.0 * TILE_SIZE;
+
+                if (Math.abs(this.x - targetX) > 1) {
+                    this.x += Math.sign(targetX - this.x) * this.speed;
+                } else {
+                    this.x = targetX;
+                    if (this.y > targetY) {
+                        this.y -= this.speed;
+                    } else {
+                        this.y = targetY;
+                        this.tileX = 13.5;
+                        this.tileY = 11;
+                        this.dir = DIR.LEFT;
+                        this.state = game.currentGhostMode;
+                    }
+                }
+            }
+
+            updateMoving(game, dt) {
+                if (this.tileY === 14) {
+                    if (this.x < -TILE_SIZE / 2) {
+                        this.x = CANVAS_WIDTH + TILE_SIZE / 2;
+                    } else if (this.x > CANVAS_WIDTH + TILE_SIZE / 2) {
+                        this.x = -TILE_SIZE / 2;
+                    }
+                }
+
+                this.x += this.dir.x * this.speed;
+                this.y += this.dir.y * this.speed;
+
+                this.tileX = Math.floor(this.x / TILE_SIZE);
+                this.tileY = Math.floor(this.y / TILE_SIZE);
+
+                const centerX = (this.tileX + 0.5) * TILE_SIZE;
+                const centerY = (this.tileY + 0.5) * TILE_SIZE;
+
+                const distToCenter = Math.hypot(this.x - centerX, this.y - centerY);
+                if (distToCenter <= this.speed * 0.9) {
+                    this.x = centerX;
+                    this.y = centerY;
+
+                    if (this.state === GHOST_STATE.EATEN && this.tileY === 11 && (this.tileX === 13 || this.tileX === 14)) {
+                        this.state = GHOST_STATE.EXITING;
+                        return;
+                    }
+
+                    this.chooseNextDirection(game);
+                }
+            }
+
+            chooseNextDirection(game) {
+                const target = this.getTargetTile(game);
+                const candidates = [DIR.UP, DIR.LEFT, DIR.DOWN, DIR.RIGHT];
+                let bestDir = null;
+                let minDist = Infinity;
+
+                if (this.state === GHOST_STATE.FRIGHTENED) {
+                    const validDirs = [];
+                    for (const d of candidates) {
+                        if (d.x === -this.dir.x && d.y === -this.dir.y) continue;
+                        const nextX = this.tileX + d.x;
+                        const nextY = this.tileY + d.y;
+                        if (this.isWalkable(game, nextX, nextY)) {
+                            validDirs.push(d);
+                        }
+                    }
+                    if (validDirs.length > 0) {
+                        this.dir = validDirs[Math.floor(Math.random() * validDirs.length)];
+                    }
+                    return;
+                }
+
+                for (const d of candidates) {
+                    if (d.x === -this.dir.x && d.y === -this.dir.y) continue;
+
+                    const nextX = this.tileX + d.x;
+                    const nextY = this.tileY + d.y;
+
+                    if (!this.isWalkable(game, nextX, nextY)) continue;
+
+                    const dist = (nextX - target.x) ** 2 + (nextY - target.y) ** 2;
+                    if (dist < minDist) {
+                        minDist = dist;
+                        bestDir = d;
+                    }
+                }
+
+                if (bestDir) {
+                    this.dir = bestDir;
+                }
+            }
+
+            isWalkable(game, x, y) {
+                if (y === 14 && (x < 0 || x >= COLS)) return true;
+                if (y < 0 || y >= ROWS || x < 0 || x >= COLS) return false;
+
+                const tile = game.maze[y][x];
+                if (tile === 1) return false;
+                if (tile === 5 || tile === 6) {
+                    return this.state === GHOST_STATE.EATEN;
+                }
+                return true;
+            }
+
+            getTargetTile(game) {
+                if (this.state === GHOST_STATE.EATEN) {
+                    return { x: 13.5, y: 11 };
+                }
+                if (this.state === GHOST_STATE.SCATTER) {
+                    return this.scatterTarget;
+                }
+
+                const pac = game.pacman;
+                switch (this.name) {
+                    case GHOST_NAMES.BLINKY:
+                        return { x: pac.tileX, y: pac.tileY };
+
+                    case GHOST_NAMES.PINKY:
+                        return {
+                            x: pac.tileX + pac.dir.x * 4,
+                            y: pac.tileY + pac.dir.y * 4
+                        };
+
+                    case GHOST_NAMES.INKY:
+                        const pivotX = pac.tileX + pac.dir.x * 2;
+                        const pivotY = pac.tileY + pac.dir.y * 2;
+                        const blinky = game.ghosts[0];
+                        return {
+                            x: pivotX + (pivotX - blinky.tileX),
+                            y: pivotY + (pivotY - blinky.tileY)
+                        };
+
+                    case GHOST_NAMES.CLYDE:
+                        const dist = Math.hypot(this.tileX - pac.tileX, this.tileY - pac.tileY);
+                        if (dist >= 8) {
+                            return { x: pac.tileX, y: pac.tileY };
+                        } else {
+                            return this.scatterTarget;
+                        }
+
+                    default:
+                        return { x: pac.tileX, y: pac.tileY };
+                }
+            }
+
+            reverseDirection() {
+                if (this.state === GHOST_STATE.CHASE || this.state === GHOST_STATE.SCATTER || this.state === GHOST_STATE.FRIGHTENED) {
+                    this.dir = { x: -this.dir.x, y: -this.dir.y };
                 }
             }
         }
 
-        function drawGhost(g) {
-            const flash = g.state === 'frightened' && frightTimer < 2 && Math.floor(perfT * 5) % 2 === 0;
-            ctx.save(); ctx.translate(g.x, g.y);
-            if (g.state === 'eaten') {
-                const d = DV[g.dir];
-                for (const ex of [-4, 4]) {
-                    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, -5, 3, 0, 7); ctx.fill();
-                    ctx.fillStyle = '#2121de'; ctx.beginPath(); ctx.arc(ex + d.x * 1.8, -5 + d.y * 1.8, 1.6, 0, 7); ctx.fill();
+        /* ==========================================================================
+           4. Pac-Man 玩家控制與角位物理 (Input Buffering & Cornering)
+           ========================================================================== */
+        class Pacman {
+            constructor() {
+                this.reset();
+            }
+
+            reset() {
+                this.tileX = 13.5;
+                this.tileY = 23;
+                this.x = 13.5 * TILE_SIZE;
+                this.y = (23 + 0.5) * TILE_SIZE;
+                this.dir = DIR.NONE;
+                this.nextDir = DIR.NONE;
+                this.speed = 2.1;
+                this.mouthAngle = 0.2;
+                this.mouthDir = 1;
+                this.isAlive = true;
+                this.deathFrame = 0;
+            }
+
+            setNextDir(newDir) {
+                this.nextDir = newDir;
+                if (this.dir !== DIR.NONE && newDir.x === -this.dir.x && newDir.y === -this.dir.y) {
+                    this.dir = newDir;
                 }
-                ctx.restore(); return;
             }
-            const r = TS / 2 - 2;
-            ctx.fillStyle = g.state === 'frightened' ? (flash ? '#f4f4f4' : '#2121ff') : g.color;
-            ctx.beginPath(); ctx.arc(0, -2, r, Math.PI, 0);
-            const y0 = r + 2, s = r / 2;
-            ctx.lineTo(r, y0);
-            for (let i = 0; i < 4; i++) { ctx.lineTo(r - s * (i + 0.5), y0 - 3); ctx.lineTo(r - s * (i + 1), y0); }
-            ctx.closePath(); ctx.fill();
-            if (g.state === 'frightened') {
-                ctx.fillStyle = flash ? '#8a2040' : '#ffb8ae';
-                ctx.fillRect(-6, -5, 3, 3); ctx.fillRect(3, -5, 3, 3);
-                for (let i = 0; i < 4; i++)ctx.fillRect(-6 + i * 3, 2, 2, 2);
-            } else {
-                const d = DV[g.dir];
-                for (const ex of [-4, 4]) {
-                    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(ex, -5, 3, 0, 7); ctx.fill();
-                    ctx.fillStyle = '#2121de'; ctx.beginPath(); ctx.arc(ex + d.x * 1.8, -5 + d.y * 1.8, 1.6, 0, 7); ctx.fill();
+
+            update(game, dt) {
+                if (!this.isAlive) {
+                    this.deathFrame += dt * 1.5;
+                    return;
+                }
+
+                if (this.tileY === 14) {
+                    if (this.x < -TILE_SIZE / 2) {
+                        this.x = CANVAS_WIDTH + TILE_SIZE / 2;
+                    } else if (this.x > CANVAS_WIDTH + TILE_SIZE / 2) {
+                        this.x = -TILE_SIZE / 2;
+                    }
+                }
+
+                this.tileX = Math.floor(this.x / TILE_SIZE);
+                this.tileY = Math.floor(this.y / TILE_SIZE);
+                const centerX = (this.tileX + 0.5) * TILE_SIZE;
+                const centerY = (this.tileY + 0.5) * TILE_SIZE;
+
+                if (this.nextDir !== DIR.NONE && this.nextDir !== this.dir) {
+                    const targetX = this.tileX + this.nextDir.x;
+                    const targetY = this.tileY + this.nextDir.y;
+
+                    if (this.isWalkable(game, targetX, targetY)) {
+                        const snapTolerance = 5;
+                        const canTurnX = Math.abs(this.x - centerX) <= snapTolerance;
+                        const canTurnY = Math.abs(this.y - centerY) <= snapTolerance;
+
+                        if ((this.nextDir.x !== 0 && canTurnY) || (this.nextDir.y !== 0 && canTurnX)) {
+                            this.x = centerX;
+                            this.y = centerY;
+                            this.dir = this.nextDir;
+                        }
+                    }
+                }
+
+                if (this.dir !== DIR.NONE) {
+                    const nextTileX = this.tileX + this.dir.x;
+                    const nextTileY = this.tileY + this.dir.y;
+
+                    if (!this.isWalkable(game, nextTileX, nextTileY)) {
+                        const pastCenterX = (this.dir.x > 0 && this.x >= centerX) || (this.dir.x < 0 && this.x <= centerX);
+                        const pastCenterY = (this.dir.y > 0 && this.y >= centerY) || (this.dir.y < 0 && this.y <= centerY);
+
+                        if (pastCenterX || pastCenterY) {
+                            this.x = centerX;
+                            this.y = centerY;
+                            this.dir = DIR.NONE;
+                        }
+                    }
+                }
+
+                this.x += this.dir.x * this.speed;
+                this.y += this.dir.y * this.speed;
+
+                if (this.dir !== DIR.NONE) {
+                    this.mouthAngle += this.mouthDir * 0.05;
+                    if (this.mouthAngle > 0.45) {
+                        this.mouthAngle = 0.45;
+                        this.mouthDir = -1;
+                    } else if (this.mouthAngle < 0.05) {
+                        this.mouthAngle = 0.05;
+                        this.mouthDir = 1;
+                    }
                 }
             }
-            ctx.restore();
-        }
-        function drawPac() {
-            ctx.save(); ctx.translate(pac.x, pac.y);
-            let rot = pac.dir == null ? 0 : [-Math.PI / 2, 0, Math.PI / 2, Math.PI][pac.dir];
-            let m = pac.dir == null ? 0.25 * Math.PI : 0.08 * Math.PI + Math.abs(Math.sin(perfT * 10)) * 0.35 * Math.PI;
-            if (state === 'dying') { const p = Math.min(1, (2 - stateTimer) / 2); rot = p * 4 * Math.PI; m = p * Math.PI; }
-            ctx.rotate(rot);
-            ctx.fillStyle = '#ffe600';
-            ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, TS / 2 - 2, m, Math.PI * 2 - m); ctx.closePath(); ctx.fill();
-            ctx.restore();
-        }
-        function text(s, x, y, size, color) {
-            ctx.font = 'bold ' + size + 'px "Courier New",monospace'; ctx.textAlign = 'center';
-            ctx.lineWidth = 4; ctx.strokeStyle = '#000'; ctx.strokeText(s, x, y);
-            ctx.fillStyle = color; ctx.fillText(s, x, y);
-        }
-        function draw() {
-            ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-            ctx.strokeStyle = '#1b1bff'; ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-            ctx.stroke(wallPath);
-            ctx.fillStyle = '#ffb8de'; ctx.fillRect(7 * TS, DOOR.y - 2, 5 * TS, 4);
-            for (const k of pellets) {
-                const [x, y] = k.split(',').map(Number);
-                if (powers.has(k)) { ctx.fillStyle = '#ffb8ae'; ctx.beginPath(); ctx.arc(CTR(x), CTR(y), 3 + Math.sin(perfT * 6) * 1.2, 0, 7); ctx.fill(); }
-                else { ctx.fillStyle = '#ffb8ae'; ctx.fillRect(CTR(x) - 2, CTR(y) - 2, 4, 4); }
+
+            isWalkable(game, x, y) {
+                if (y === 14 && (x < 0 || x >= COLS)) return true;
+                if (y < 0 || y >= ROWS || x < 0 || x >= COLS) return false;
+                const tile = game.maze[y][x];
+                return tile !== 1 && tile !== 5 && tile !== 6;
             }
-            for (const g of ghosts) drawGhost(g);
-            if (state !== 'gameover') drawPac();
-            const cx = canvas.width / 2, cy = canvas.height / 2;
-            if (state === 'ready') {
-                if (Math.sin(perfT * 4) > -0.4) text('按 ENTER 開始', cx, cy, 20, '#ffe600');
-                text('方向鍵 / WASD 移動', cx, cy + 24, 12, '#8899cc');
-            }
-            if (state === 'paused') text('PAUSE (P 繼續)', cx, cy, 22, '#fff');
-            if (state === 'levelup') text('過關！', cx, cy, 26, '#33ff66');
-            if (state === 'gameover') { text('GAME OVER', cx, cy - 10, 26, '#ff2222'); text('按 ENTER 重來', cx, cy + 22, 14, '#ffe600'); }
         }
 
-        const KEYS = { ArrowUp: 0, KeyW: 0, ArrowRight: 1, KeyD: 1, ArrowDown: 2, KeyS: 2, ArrowLeft: 3, KeyA: 3 };
-        addEventListener('keydown', e => {
-            initAudio();
-            if (e.code === 'Enter') { if (state === 'ready' || state === 'gameover') startGame(); return; }
-            if (e.code === 'KeyP' && (state === 'playing' || state === 'paused')) { state = state === 'paused' ? 'playing' : 'paused'; return; }
-            const d = KEYS[e.code];
-            if (d != null) { e.preventDefault(); pac.next = d; }
+        /* ==========================================================================
+           5. 遊戲主管理器 (Game Loop & State Control)
+           ========================================================================== */
+        class PacmanGame {
+            constructor() {
+                this.canvas = document.getElementById('gameCanvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.audio = new RetroAudioEngine();
+
+                this.mazeCanvas = document.createElement('canvas');
+                this.mazeCanvas.width = CANVAS_WIDTH;
+                this.mazeCanvas.height = ROWS * TILE_SIZE;
+                this.mazeCtx = this.mazeCanvas.getContext('2d');
+
+                this.score = 0;
+                this.highScore = parseInt(localStorage.getItem('pacman_highscore') || '0', 10);
+                this.lives = 3;
+                this.level = 1;
+                this.state = 'START';
+
+                this.pacman = new Pacman();
+                this.ghosts = [
+                    new Ghost(GHOST_NAMES.BLINKY, '#ff2222', { x: 25, y: -2 }, { x: 13.5, y: 11 }),
+                    new Ghost(GHOST_NAMES.PINKY,  '#ff85d0', { x: 2, y: -2 },  { x: 13.5, y: 14 }),
+                    new Ghost(GHOST_NAMES.INKY,   '#00ffff', { x: 27, y: 33 }, { x: 11.5, y: 14 }),
+                    new Ghost(GHOST_NAMES.CLYDE,  '#ff9d24', { x: 0, y: 33 },  { x: 15.5, y: 14 })
+                ];
+
+                this.maze = createInitialMaze();
+                this.totalDots = 244;
+                this.remainingDots = 244;
+                this.dotsEaten = 0;
+                this.chompToggle = false;
+
+                this.levelTime = 0;
+                this.modeTimer = 0;
+                this.modeWave = 0;
+                this.currentGhostMode = GHOST_STATE.SCATTER;
+
+                this.frightenedDuration = 8;
+                this.frightenedTimer = 0;
+                this.ghostsEatenCombo = 0;
+
+                this.fruit = null;
+                this.fruitSpawned70 = false;
+                this.fruitSpawned170 = false;
+
+                this.floatingScores = [];
+                this.freezeTimer = 0;
+                this.levelClearFlash = 0;
+
+                this.initOffscreenMaze();
+                this.setupEventListeners();
+                this.setupMobileControls();
+
+                // 初始顯示開始畫面
+                this.setState('START');
+
+                this.lastTime = performance.now();
+                requestAnimationFrame(this.loop.bind(this));
+            }
+
+            initOffscreenMaze(flashColor = null) {
+                const mCtx = this.mazeCtx;
+                mCtx.clearRect(0, 0, this.mazeCanvas.width, this.mazeCanvas.height);
+
+                const strokeCol = flashColor || '#223cff';
+                const innerGlow = flashColor ? '#ffffff' : '#5b7fff';
+
+                mCtx.fillStyle = '#000000';
+                mCtx.fillRect(0, 0, this.mazeCanvas.width, this.mazeCanvas.height);
+
+                // 第一層：霓虹外發光
+                mCtx.shadowColor = strokeCol;
+                mCtx.shadowBlur = flashColor ? 12 : 5;
+                mCtx.strokeStyle = strokeCol;
+                mCtx.lineWidth = 3.0;
+
+                const drawMazePaths = (ctx) => {
+                    for (let r = 0; r < ROWS; r++) {
+                        for (let c = 0; c < COLS; c++) {
+                            const tile = this.maze[r][c];
+                            const x = c * TILE_SIZE;
+                            const y = r * TILE_SIZE;
+
+                            if (tile === 1) {
+                                // 上
+                                if (r > 0 && this.maze[r - 1][c] !== 1) {
+                                    ctx.beginPath();
+                                    ctx.moveTo(x, y + 1);
+                                    ctx.lineTo(x + TILE_SIZE, y + 1);
+                                    ctx.stroke();
+                                }
+                                // 下
+                                if (r < ROWS - 1 && this.maze[r + 1][c] !== 1) {
+                                    ctx.beginPath();
+                                    ctx.moveTo(x, y + TILE_SIZE - 1);
+                                    ctx.lineTo(x + TILE_SIZE, y + TILE_SIZE - 1);
+                                    ctx.stroke();
+                                }
+                                // 左
+                                if (c > 0 && this.maze[r][c - 1] !== 1) {
+                                    ctx.beginPath();
+                                    ctx.moveTo(x + 1, y);
+                                    ctx.lineTo(x + 1, y + TILE_SIZE);
+                                    ctx.stroke();
+                                }
+                                // 右
+                                if (c < COLS - 1 && this.maze[r][c + 1] !== 1) {
+                                    ctx.beginPath();
+                                    ctx.moveTo(x + TILE_SIZE - 1, y);
+                                    ctx.lineTo(x + TILE_SIZE - 1, y + TILE_SIZE);
+                                    ctx.stroke();
+                                }
+                            } else if (tile === 5) {
+                                // 鬼屋粉紅門
+                                ctx.save();
+                                ctx.strokeStyle = '#ff9ecb';
+                                ctx.lineWidth = 3.5;
+                                ctx.beginPath();
+                                ctx.moveTo(x, y + TILE_SIZE / 2);
+                                ctx.lineTo(x + TILE_SIZE, y + TILE_SIZE / 2);
+                                ctx.stroke();
+                                ctx.restore();
+                            }
+                        }
+                    }
+                };
+
+                drawMazePaths(mCtx);
+
+                // 第二層：細緻亮線
+                mCtx.shadowBlur = 0;
+                mCtx.strokeStyle = innerGlow;
+                mCtx.lineWidth = 1.0;
+                drawMazePaths(mCtx);
+            }
+
+            startNewGame() {
+                this.score = 0;
+                this.lives = 3;
+                this.level = 1;
+                this.resetLevel(true);
+                this.audio.playIntro();
+                this.setState('READY');
+            }
+
+            resetLevel(fullReset = false) {
+                if (fullReset) {
+                    this.maze = createInitialMaze();
+                    this.totalDots = 244;
+                    this.remainingDots = 244;
+                    this.dotsEaten = 0;
+                    this.fruitSpawned70 = false;
+                    this.fruitSpawned170 = false;
+                }
+
+                this.levelTime = 0;
+                this.modeTimer = 0;
+                this.modeWave = 0;
+                this.currentGhostMode = GHOST_STATE.SCATTER;
+                this.frightenedTimer = 0;
+                this.ghostsEatenCombo = 0;
+                this.fruit = null;
+
+                this.pacman.reset();
+                this.ghosts.forEach(g => g.reset());
+                this.initOffscreenMaze();
+            }
+
+            setState(newState) {
+                this.state = newState;
+                const startOverlay = document.getElementById('startOverlay');
+                const pauseOverlay = document.getElementById('pauseOverlay');
+                const overOverlay = document.getElementById('gameOverOverlay');
+
+                startOverlay.classList.remove('show');
+                pauseOverlay.classList.remove('show');
+                overOverlay.classList.remove('show');
+
+                if (newState === 'START') {
+                    startOverlay.classList.add('show');
+                } else if (newState === 'PAUSED') {
+                    pauseOverlay.classList.add('show');
+                    this.audio.stopAllSiren();
+                } else if (newState === 'OVER') {
+                    document.getElementById('finalScoreText').innerHTML = `得分: ${this.score}<br>最高分: ${this.highScore}`;
+                    overOverlay.classList.add('show');
+                    this.audio.stopAllSiren();
+                } else if (newState === 'READY') {
+                    this.freezeTimer = 2.0;
+                }
+            }
+
+            triggerHaptic(duration = 10) {
+                if (navigator.vibrate) {
+                    try { navigator.vibrate(duration); } catch (e) {}
+                }
+            }
+
+            loop(timestamp) {
+                const dt = Math.min((timestamp - this.lastTime) / 1000, 0.1);
+                this.lastTime = timestamp;
+
+                this.update(dt);
+                this.render();
+
+                requestAnimationFrame(this.loop.bind(this));
+            }
+
+            update(dt) {
+                if (this.state === 'PAUSED' || this.state === 'START' || this.state === 'OVER') {
+                    return;
+                }
+
+                this.floatingScores = this.floatingScores.filter(s => {
+                    s.timer -= dt;
+                    s.y -= dt * 15;
+                    return s.timer > 0;
+                });
+
+                if (this.state === 'READY') {
+                    this.freezeTimer -= dt;
+                    if (this.freezeTimer <= 0) {
+                        this.state = 'PLAYING';
+                        this.audio.startSiren(1 + (244 - this.remainingDots) / 244 * 0.5);
+                    }
+                    return;
+                }
+
+                if (this.state === 'GHOST_EATEN') {
+                    this.freezeTimer -= dt;
+                    if (this.freezeTimer <= 0) {
+                        this.state = 'PLAYING';
+                    }
+                    return;
+                }
+
+                if (this.state === 'DYING') {
+                    this.pacman.update(this, dt);
+                    this.freezeTimer -= dt;
+                    if (this.freezeTimer <= 0) {
+                        this.lives--;
+                        if (this.lives > 0) {
+                            this.resetLevel(false);
+                            this.setState('READY');
+                        } else {
+                            if (this.score > this.highScore) {
+                                this.highScore = this.score;
+                                localStorage.setItem('pacman_highscore', this.highScore.toString());
+                            }
+                            this.setState('OVER');
+                        }
+                    }
+                    return;
+                }
+
+                if (this.state === 'LEVEL_CLEAR') {
+                    this.freezeTimer -= dt;
+                    this.levelClearFlash += dt * 6;
+                    const flash = Math.floor(this.levelClearFlash) % 2 === 0 ? '#ffffff' : '#223cff';
+                    this.initOffscreenMaze(flash);
+
+                    if (this.freezeTimer <= 0) {
+                        this.level++;
+                        this.resetLevel(true);
+                        this.setState('READY');
+                    }
+                    return;
+                }
+
+                this.levelTime += dt;
+
+                if (this.frightenedTimer > 0) {
+                    this.frightenedTimer -= dt;
+                    if (this.frightenedTimer <= 0) {
+                        this.audio.stopFrightenedSiren();
+                        this.audio.startSiren();
+                        this.ghosts.forEach(g => {
+                            if (g.state === GHOST_STATE.FRIGHTENED) {
+                                g.state = this.currentGhostMode;
+                            }
+                        });
+                    }
+                } else {
+                    this.modeTimer += dt;
+                    this.updateGhostModeCycle();
+                }
+
+                this.updateFruit(dt);
+
+                this.pacman.update(this, dt);
+                this.ghosts.forEach(g => g.update(this, dt));
+
+                this.checkPelletCollisions();
+                this.checkGhostCollisions();
+            }
+
+            updateGhostModeCycle() {
+                const waves = [
+                    { mode: GHOST_STATE.SCATTER, duration: 7 },
+                    { mode: GHOST_STATE.CHASE, duration: 20 },
+                    { mode: GHOST_STATE.SCATTER, duration: 7 },
+                    { mode: GHOST_STATE.CHASE, duration: 20 },
+                    { mode: GHOST_STATE.SCATTER, duration: 5 },
+                    { mode: GHOST_STATE.CHASE, duration: 20 },
+                    { mode: GHOST_STATE.SCATTER, duration: 5 },
+                    { mode: GHOST_STATE.CHASE, duration: Infinity }
+                ];
+
+                const current = waves[Math.min(this.modeWave, waves.length - 1)];
+                if (this.modeTimer >= current.duration) {
+                    this.modeWave++;
+                    this.modeTimer = 0;
+                    const next = waves[Math.min(this.modeWave, waves.length - 1)];
+                    this.currentGhostMode = next.mode;
+
+                    this.ghosts.forEach(g => {
+                        if (g.state === GHOST_STATE.CHASE || g.state === GHOST_STATE.SCATTER) {
+                            g.state = next.mode;
+                            g.reverseDirection();
+                        }
+                    });
+                }
+            }
+
+            updateFruit(dt) {
+                if (!this.fruitSpawned70 && this.dotsEaten >= 70) {
+                    this.spawnFruit();
+                    this.fruitSpawned70 = true;
+                }
+                if (!this.fruitSpawned170 && this.dotsEaten >= 170) {
+                    this.spawnFruit();
+                    this.fruitSpawned170 = true;
+                }
+
+                if (this.fruit) {
+                    this.fruit.timer -= dt;
+                    if (this.fruit.timer <= 0) {
+                        this.fruit = null;
+                    } else {
+                        const dist = Math.hypot(this.pacman.x - this.fruit.x, this.pacman.y - this.fruit.y);
+                        if (dist < 14) {
+                            this.score += this.fruit.points;
+                            this.audio.playEatFruit();
+                            this.floatingScores.push({
+                                text: `+${this.fruit.points}`,
+                                x: this.fruit.x,
+                                y: this.fruit.y,
+                                color: '#ffb8ae',
+                                timer: 1.2
+                            });
+                            this.triggerHaptic(30);
+                            this.fruit = null;
+                        }
+                    }
+                }
+            }
+
+            spawnFruit() {
+                const fruitTypes = [
+                    { name: 'CHERRY', points: 100 },
+                    { name: 'STRAWBERRY', points: 300 },
+                    { name: 'ORANGE', points: 500 },
+                    { name: 'APPLE', points: 700 },
+                    { name: 'MELON', points: 1000 },
+                    { name: 'GALAXIAN', points: 2000 },
+                    { name: 'BELL', points: 3000 },
+                    { name: 'KEY', points: 5000 }
+                ];
+                const fruitInfo = fruitTypes[Math.min(this.level - 1, fruitTypes.length - 1)];
+                this.fruit = {
+                    ...fruitInfo,
+                    x: 13.5 * TILE_SIZE,
+                    y: (17 + 0.5) * TILE_SIZE,
+                    timer: 9.5
+                };
+            }
+
+            checkPelletCollisions() {
+                const pacTileX = this.pacman.tileX;
+                const pacTileY = this.pacman.tileY;
+
+                if (pacTileY >= 0 && pacTileY < ROWS && pacTileX >= 0 && pacTileX < COLS) {
+                    const tile = this.maze[pacTileY][pacTileX];
+
+                    if (tile === 2) {
+                        this.maze[pacTileY][pacTileX] = 0;
+                        this.score += 10;
+                        this.dotsEaten++;
+                        this.remainingDots--;
+                        this.chompToggle = !this.chompToggle;
+                        this.audio.playChomp(this.chompToggle);
+                        this.checkExtraLife();
+
+                        if (this.remainingDots === 0) {
+                            this.triggerLevelClear();
+                        }
+                    } else if (tile === 3) {
+                        this.maze[pacTileY][pacTileX] = 0;
+                        this.score += 50;
+                        this.dotsEaten++;
+                        this.remainingDots--;
+                        this.ghostsEatenCombo = 0;
+
+                        this.frightenedDuration = Math.max(8 - (this.level - 1) * 1.0, 2.0);
+                        this.frightenedTimer = this.frightenedDuration;
+
+                        this.ghosts.forEach(g => {
+                            if (g.state !== GHOST_STATE.EATEN && g.state !== GHOST_STATE.IN_HOUSE) {
+                                g.state = GHOST_STATE.FRIGHTENED;
+                                g.reverseDirection();
+                            }
+                        });
+
+                        this.audio.startFrightenedSiren();
+                        this.triggerHaptic(30);
+                        this.checkExtraLife();
+
+                        if (this.remainingDots === 0) {
+                            this.triggerLevelClear();
+                        }
+                    }
+                }
+            }
+
+            checkGhostCollisions() {
+                if (this.state !== 'PLAYING' || !this.pacman.isAlive) return;
+
+                for (const ghost of this.ghosts) {
+                    const dist = Math.hypot(this.pacman.x - ghost.x, this.pacman.y - ghost.y);
+
+                    if (dist < 14) {
+                        if (ghost.state === GHOST_STATE.FRIGHTENED) {
+                            ghost.state = GHOST_STATE.EATEN;
+                            this.ghostsEatenCombo++;
+                            const points = 200 * Math.pow(2, this.ghostsEatenCombo - 1);
+                            this.score += points;
+
+                            this.audio.playEatGhost();
+                            this.triggerHaptic(50);
+
+                            this.floatingScores.push({
+                                text: `${points}`,
+                                x: ghost.x,
+                                y: ghost.y,
+                                color: '#00ffff',
+                                timer: 1.0
+                            });
+
+                            this.state = 'GHOST_EATEN';
+                            this.freezeTimer = 0.55;
+                            this.checkExtraLife();
+                            break;
+                        } else if (ghost.state === GHOST_STATE.CHASE || ghost.state === GHOST_STATE.SCATTER) {
+                            this.triggerPacmanDeath();
+                            break;
+                        }
+                    }
+                }
+            }
+
+            triggerPacmanDeath() {
+                this.state = 'DYING';
+                this.pacman.isAlive = false;
+                this.pacman.deathFrame = 0;
+                this.freezeTimer = 1.6;
+                this.audio.playDeath();
+                this.triggerHaptic([100, 50, 100]);
+            }
+
+            triggerLevelClear() {
+                this.state = 'LEVEL_CLEAR';
+                this.freezeTimer = 2.2;
+                this.levelClearFlash = 0;
+                this.audio.stopAllSiren();
+            }
+
+            checkExtraLife() {
+                if (this.score >= 10000 && !this.gotBonusLife && this.lives < 5) {
+                    this.lives++;
+                    this.gotBonusLife = true;
+                    this.audio.playIntro();
+                }
+            }
+
+            /* ==========================================================================
+               6. 畫布繪製系統 (Pixel-Perfect Canvas Rendering)
+               ========================================================================== */
+            render() {
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+                this.renderHUD(ctx);
+
+                ctx.save();
+                ctx.translate(0, MAZE_OFFSET_Y);
+
+                ctx.drawImage(this.mazeCanvas, 0, 0);
+                this.renderPellets(ctx);
+
+                if (this.fruit) {
+                    this.renderFruitItem(ctx, this.fruit.x, this.fruit.y, this.fruit.name);
+                }
+
+                this.ghosts.forEach(g => this.renderGhost(ctx, g));
+                this.renderPacman(ctx);
+                this.renderFloatingScores(ctx);
+
+                if (this.state === 'READY') {
+                    ctx.fillStyle = '#ffe600';
+                    ctx.font = '16px "Press Start 2P", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('READY!', 13.5 * TILE_SIZE, 17.5 * TILE_SIZE);
+                }
+
+                ctx.restore();
+
+                this.renderBottomHUD(ctx);
+            }
+
+            renderHUD(ctx) {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '12px "Press Start 2P", monospace';
+                ctx.textAlign = 'left';
+                ctx.fillText('1UP', 30, 22);
+
+                ctx.fillStyle = '#f0f4ff';
+                ctx.font = '14px "Chakra Petch", monospace';
+                ctx.fillText(`${this.score}`.padStart(6, '0'), 30, 44);
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '12px "Press Start 2P", monospace';
+                ctx.textAlign = 'right';
+                ctx.fillText('HIGH SCORE', CANVAS_WIDTH - 30, 22);
+
+                const displayHigh = Math.max(this.score, this.highScore);
+                ctx.fillStyle = '#f0f4ff';
+                ctx.font = '14px "Chakra Petch", monospace';
+                ctx.fillText(`${displayHigh}`.padStart(6, '0'), CANVAS_WIDTH - 30, 44);
+            }
+
+            renderBottomHUD(ctx) {
+                const y = 696;
+                for (let i = 0; i < this.lives - 1; i++) {
+                    const x = 30 + i * 26;
+                    ctx.fillStyle = '#ffe600';
+                    ctx.beginPath();
+                    ctx.arc(x, y, 8, 0.25 * Math.PI, 1.75 * Math.PI);
+                    ctx.lineTo(x, y);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                ctx.fillStyle = '#8da4cb';
+                ctx.font = '11px "Chakra Petch", monospace';
+                ctx.textAlign = 'right';
+                ctx.fillText(`LV.${this.level}`, CANVAS_WIDTH - 30, y + 4);
+            }
+
+            renderPellets(ctx) {
+                const time = performance.now() * 0.006;
+                const energizerPulse = 5.5 + Math.sin(time) * 1.5;
+
+                for (let r = 0; r < ROWS; r++) {
+                    for (let c = 0; c < COLS; c++) {
+                        const tile = this.maze[r][c];
+                        const cx = (c + 0.5) * TILE_SIZE;
+                        const cy = (r + 0.5) * TILE_SIZE;
+
+                        if (tile === 2) {
+                            ctx.fillStyle = '#ffb8ae';
+                            ctx.beginPath();
+                            ctx.arc(cx, cy, 2.5, 0, Math.PI * 2);
+                            ctx.fill();
+                        } else if (tile === 3) {
+                            ctx.shadowColor = '#ffe600';
+                            ctx.shadowBlur = 8;
+                            ctx.fillStyle = '#ffeed0';
+                            ctx.beginPath();
+                            ctx.arc(cx, cy, energizerPulse, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.shadowBlur = 0;
+                        }
+                    }
+                }
+            }
+
+            renderPacman(ctx) {
+                if (!this.pacman.isAlive) {
+                    const progress = Math.min(this.pacman.deathFrame / 1.0, 1.0);
+                    if (progress >= 1.0) return;
+
+                    ctx.save();
+                    ctx.translate(this.pacman.x, this.pacman.y);
+                    ctx.fillStyle = '#ffe600';
+                    ctx.beginPath();
+                    const openAngle = progress * Math.PI;
+                    ctx.arc(0, 0, 9, -Math.PI / 2 + openAngle, -Math.PI / 2 + 2 * Math.PI - openAngle);
+                    ctx.lineTo(0, 0);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                    return;
+                }
+
+                ctx.save();
+                ctx.translate(this.pacman.x, this.pacman.y);
+
+                let rotation = 0;
+                if (this.pacman.dir === DIR.RIGHT) rotation = 0;
+                else if (this.pacman.dir === DIR.DOWN) rotation = Math.PI / 2;
+                else if (this.pacman.dir === DIR.LEFT) rotation = Math.PI;
+                else if (this.pacman.dir === DIR.UP) rotation = -Math.PI / 2;
+
+                ctx.rotate(rotation);
+                ctx.fillStyle = '#ffe600';
+                ctx.beginPath();
+                ctx.arc(0, 0, 9.5, this.pacman.mouthAngle * Math.PI, (2 - this.pacman.mouthAngle) * Math.PI);
+                ctx.lineTo(0, 0);
+                ctx.closePath();
+                ctx.fill();
+                ctx.restore();
+            }
+
+            renderGhost(ctx, ghost) {
+                ctx.save();
+                ctx.translate(ghost.x, ghost.y);
+
+                const isFrightened = ghost.state === GHOST_STATE.FRIGHTENED;
+                const isFlashing = isFrightened && this.frightenedTimer <= 2.5 && Math.floor(this.frightenedTimer * 8) % 2 === 0;
+                const isEaten = ghost.state === GHOST_STATE.EATEN;
+
+                if (!isEaten) {
+                    let bodyColor = ghost.color;
+                    if (isFrightened) {
+                        bodyColor = isFlashing ? '#ffffff' : '#223cff';
+                    }
+
+                    ctx.fillStyle = bodyColor;
+                    ctx.beginPath();
+                    ctx.arc(0, -2, 9, Math.PI, 0, false);
+                    ctx.lineTo(9, 7);
+                    const wave = Math.sin(performance.now() * 0.015) * 1.5;
+                    ctx.lineTo(6, 4 + wave);
+                    ctx.lineTo(3, 7);
+                    ctx.lineTo(0, 4 - wave);
+                    ctx.lineTo(-3, 7);
+                    ctx.lineTo(-6, 4 + wave);
+                    ctx.lineTo(-9, 7);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                if (isFrightened && !isEaten) {
+                    ctx.fillStyle = isFlashing ? '#ff0000' : '#ffb8ae';
+                    ctx.fillRect(-4, -4, 2.5, 2.5);
+                    ctx.fillRect(2, -4, 2.5, 2.5);
+
+                    ctx.strokeStyle = isFlashing ? '#ff0000' : '#ffb8ae';
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-6, 2);
+                    ctx.lineTo(-4, 0);
+                    ctx.lineTo(-2, 2);
+                    ctx.lineTo(0, 0);
+                    ctx.lineTo(2, 2);
+                    ctx.lineTo(4, 0);
+                    ctx.lineTo(6, 2);
+                    ctx.stroke();
+                } else {
+                    const eyeOffsetX = ghost.dir.x * 2.5;
+                    const eyeOffsetY = ghost.dir.y * 2.5;
+
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(-4 + eyeOffsetX * 0.5, -2 + eyeOffsetY * 0.5, 3.8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(4 + eyeOffsetX * 0.5, -2 + eyeOffsetY * 0.5, 3.8, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#0022cc';
+                    ctx.beginPath();
+                    ctx.arc(-4 + eyeOffsetX, -2 + eyeOffsetY, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.beginPath();
+                    ctx.arc(4 + eyeOffsetX, -2 + eyeOffsetY, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+
+            renderFruitItem(ctx, x, y, type) {
+                ctx.save();
+                ctx.translate(x, y);
+
+                ctx.fillStyle = '#ff1a1a';
+                ctx.beginPath();
+                ctx.arc(-3, 3, 4, 0, Math.PI * 2);
+                ctx.arc(4, 4, 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.strokeStyle = '#22bb33';
+                ctx.lineWidth = 1.8;
+                ctx.beginPath();
+                ctx.moveTo(-3, 1);
+                ctx.quadraticCurveTo(0, -6, 2, -7);
+                ctx.moveTo(4, 2);
+                ctx.quadraticCurveTo(3, -4, 2, -7);
+                ctx.stroke();
+
+                ctx.restore();
+            }
+
+            renderFloatingScores(ctx) {
+                this.floatingScores.forEach(s => {
+                    ctx.fillStyle = s.color;
+                    ctx.font = '10px "Press Start 2P", monospace';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(s.text, s.x, s.y);
+                });
+            }
+
+            /* ==========================================================================
+               7. 控制輸入監聽 (電腦鍵盤 + 手機手勢與虛擬十字鍵)
+               ========================================================================== */
+            setupEventListeners() {
+                window.addEventListener('keydown', (e) => {
+                    this.audio.init();
+
+                    if (this.state === 'START' || this.state === 'OVER') {
+                        if (['Space', 'Enter', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+                            this.startNewGame();
+                            e.preventDefault();
+                            return;
+                        }
+                    }
+
+                    if (['ArrowUp', 'KeyW'].includes(e.code)) {
+                        this.pacman.setNextDir(DIR.UP);
+                        e.preventDefault();
+                    } else if (['ArrowDown', 'KeyS'].includes(e.code)) {
+                        this.pacman.setNextDir(DIR.DOWN);
+                        e.preventDefault();
+                    } else if (['ArrowLeft', 'KeyA'].includes(e.code)) {
+                        this.pacman.setNextDir(DIR.LEFT);
+                        e.preventDefault();
+                    } else if (['ArrowRight', 'KeyD'].includes(e.code)) {
+                        this.pacman.setNextDir(DIR.RIGHT);
+                        e.preventDefault();
+                    } else if (e.code === 'Space') {
+                        this.togglePause();
+                        e.preventDefault();
+                    } else if (e.code === 'KeyR') {
+                        this.startNewGame();
+                        e.preventDefault();
+                    }
+                });
+
+                document.getElementById('btnStartGame').addEventListener('click', () => {
+                    this.audio.init();
+                    this.startNewGame();
+                });
+
+                document.getElementById('btnResumeGame').addEventListener('click', () => {
+                    this.togglePause();
+                });
+
+                document.getElementById('btnRestartGame').addEventListener('click', () => {
+                    this.startNewGame();
+                });
+
+                document.getElementById('btnPauseToggle').addEventListener('click', () => {
+                    this.togglePause();
+                });
+
+                document.getElementById('btnReset').addEventListener('click', () => {
+                    this.startNewGame();
+                });
+
+                this.canvas.addEventListener('click', () => {
+                    if (this.state === 'START' || this.state === 'OVER') {
+                        this.audio.init();
+                        this.startNewGame();
+                    }
+                });
+
+                const btnSound = document.getElementById('btnSound');
+                btnSound.addEventListener('click', () => {
+                    const isMuted = this.audio.toggleMute();
+                    btnSound.textContent = isMuted ? '🔇 靜音' : '🔊 音效';
+                });
+
+                const btnCrt = document.getElementById('btnCrt');
+                const crtOverlay = document.getElementById('crtEffect');
+                btnCrt.addEventListener('click', () => {
+                    crtOverlay.classList.toggle('disabled');
+                    btnCrt.style.borderColor = crtOverlay.classList.contains('disabled') ? '#2a3a60' : 'var(--neon-blue)';
+                });
+
+                document.getElementById('btnFs').addEventListener('click', () => {
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen().catch(() => {});
+                    } else {
+                        document.exitFullscreen().catch(() => {});
+                    }
+                });
+
+                const helpModal = document.getElementById('helpModal');
+                document.getElementById('btnHelp').addEventListener('click', () => {
+                    helpModal.classList.add('show');
+                });
+                document.getElementById('btnCloseHelp').addEventListener('click', () => {
+                    helpModal.classList.remove('show');
+                });
+            }
+
+            togglePause() {
+                if (this.state === 'PLAYING') {
+                    this.setState('PAUSED');
+                } else if (this.state === 'PAUSED') {
+                    this.setState('PLAYING');
+                    this.audio.startSiren();
+                }
+            }
+
+            setupMobileControls() {
+                const self = this;
+
+                const dpadButtons = document.querySelectorAll('.dpad-btn[data-dir]');
+                dpadButtons.forEach(btn => {
+                    const dirName = btn.getAttribute('data-dir');
+                    const dirObj = DIR[dirName];
+
+                    const handlePress = (e) => {
+                        e.preventDefault();
+                        self.audio.init();
+                        self.triggerHaptic(15);
+                        btn.classList.add('pressed');
+
+                        if (self.state === 'START' || self.state === 'OVER') {
+                            self.startNewGame();
+                            return;
+                        }
+
+                        self.pacman.setNextDir(dirObj);
+                    };
+
+                    const handleRelease = (e) => {
+                        e.preventDefault();
+                        btn.classList.remove('pressed');
+                    };
+
+                    btn.addEventListener('touchstart', handlePress, { passive: false });
+                    btn.addEventListener('touchend', handleRelease, { passive: false });
+                    btn.addEventListener('mousedown', handlePress);
+                    btn.addEventListener('mouseup', handleRelease);
+                    btn.addEventListener('mouseleave', handleRelease);
+                });
+
+                let touchStartX = 0;
+                let touchStartY = 0;
+                const minSwipeDist = 18;
+
+                const targetEl = document.getElementById('gameRoot');
+
+                targetEl.addEventListener('touchstart', (e) => {
+                    if (e.target.closest('.btn-icon') || e.target.closest('.dpad-btn') || e.target.closest('.btn-act') || e.target.closest('.btn-play')) {
+                        return;
+                    }
+                    self.audio.init();
+                    touchStartX = e.touches[0].clientX;
+                    touchStartY = e.touches[0].clientY;
+                }, { passive: true });
+
+                targetEl.addEventListener('touchmove', (e) => {
+                    if (!touchStartX && !touchStartY) return;
+                    if (e.target.closest('.dpad-btn') || e.target.closest('.btn-play')) return;
+
+                    const dx = e.touches[0].clientX - touchStartX;
+                    const dy = e.touches[0].clientY - touchStartY;
+
+                    if (Math.hypot(dx, dy) > minSwipeDist) {
+                        if (self.state === 'START' || self.state === 'OVER') {
+                            self.startNewGame();
+                            return;
+                        }
+
+                        if (Math.abs(dx) > Math.abs(dy)) {
+                            self.pacman.setNextDir(dx > 0 ? DIR.RIGHT : DIR.LEFT);
+                        } else {
+                            self.pacman.setNextDir(dy > 0 ? DIR.DOWN : DIR.UP);
+                        }
+                        self.triggerHaptic(12);
+                        touchStartX = e.touches[0].clientX;
+                        touchStartY = e.touches[0].clientY;
+                    }
+                }, { passive: true });
+
+                targetEl.addEventListener('touchend', () => {
+                    touchStartX = 0;
+                    touchStartY = 0;
+                }, { passive: true });
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            new PacmanGame();
         });
-        let tS = null;
-        canvas.addEventListener('touchstart', e => { initAudio(); tS = e.touches[0]; e.preventDefault(); }, { passive: false });
-        canvas.addEventListener('touchend', e => {
-            if (!tS) return; const t = e.changedTouches[0];
-            const dx = t.clientX - tS.clientX, dy = t.clientY - tS.clientY;
-            if (Math.hypot(dx, dy) > 20) pac.next = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0);
-            tS = null;
-        });
-        canvas.addEventListener('click', () => { initAudio(); if (state === 'ready' || state === 'gameover') startGame(); });
-        addEventListener('blur', () => { if (state === 'playing') state = 'paused'; });
 
-        buildLevel(); buildWallPath(); updateHud();
-        let last = 0;
-        function loop(t) {
-            const dt = Math.min(0.05, (t - last) / 1000) || 0; last = t; perfT += dt;
-            if (state === 'dying') {
-                stateTimer -= dt;
-                if (stateTimer <= 0) {
-                    lives--; updateHud();
-                    if (lives <= 0) { best = Math.max(best, score); localStorage.setItem('pac-best', best); state = 'gameover'; }
-                    else { resetPositions(); state = 'playing'; }
-                }
-            }
-            else if (state === 'levelup') {
-                stateTimer -= dt;
-                if (stateTimer <= 0) { level++; buildLevel(); resetPositions(); updateHud(); state = 'playing'; }
-            }
-            else update(dt);
-            draw();
-            requestAnimationFrame(loop);
-        }
-        requestAnimationFrame(loop);
+    })();
     </script>
 </body>
-
 </html>
