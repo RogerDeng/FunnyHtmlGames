@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎱 5x5 賓果遊戲</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: "Segoe UI", "Microsoft JhengHei", sans-serif; }
+  body {
+    min-height: 100vh;
+    background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d);
+    display: flex; justify-content: center; align-items: flex-start;
+    padding: 20px; color: #fff;
+  }
+  .panel {
+    background: rgba(255,255,255,0.12);
+    backdrop-filter: blur(10px);
+    border-radius: 20px; padding: 24px;
+    max-width: 640px; width: 100%;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+    text-align: center; margin-top: 20px;
+  }
+  h1 { margin-bottom: 6px; font-size: 1.7em; }
+  .sub { opacity: 0.88; margin-bottom: 16px; font-size: 0.95em; line-height: 1.5; }
+  button {
+    border: none; border-radius: 12px; padding: 12px 24px;
+    font-size: 1.02em; font-weight: bold; cursor: pointer;
+    background: #ffd23f; color: #333; transition: 0.15s;
+  }
+  button:hover { transform: scale(1.04); }
+  button:disabled { background: #999; color: #ddd; cursor: not-allowed; transform: none; }
+  button.secondary { background: rgba(255,255,255,0.22); color: #fff; padding: 8px 16px; font-size: 0.9em; }
+  button.danger { background: #ff6b6b; color: #fff; }
+  .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+  input[type=text], input[type=number] {
+    padding: 10px 14px; border-radius: 10px; border: none;
+    font-size: 1em; outline: none; text-align: center;
+  }
+  /* QR */
+  #qrcode { display: inline-block; background: #fff; padding: 12px; border-radius: 12px; margin: 10px 0; }
+  #qrcode img, #qrcode canvas { display: block; }
+  .join-url { font-size: 0.8em; opacity: 0.85; word-break: break-all; margin-bottom: 10px; }
+
+  /* 玩家清單 */
+  .plist { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+  .ptag {
+    background: rgba(255,255,255,0.25); padding: 6px 14px;
+    border-radius: 999px; font-size: 0.95em;
+  }
+  .ptag.bingo { background: #2ecc71; font-weight: bold; }
+
+  /* 已抽出號碼 */
+  .numgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 14px 0; }
+  .numcell {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    border-radius: 10px; background: rgba(255,255,255,0.15);
+    font-size: 1.2em; font-weight: bold; color: rgba(255,255,255,0.4);
+  }
+  .numcell.drawn { background: #ffd23f; color: #333; box-shadow: 0 0 12px #ffd23f; }
+  .big-draw {
+    font-size: 3em; font-weight: 900; margin: 8px 0;
+    text-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+
+  /* 賓果玩家 */
+  .winners { margin: 12px 0; }
+  .wtag {
+    display: inline-block; margin: 4px; padding: 8px 18px;
+    background: #2ecc71; border-radius: 999px; font-weight: bold;
+    animation: pop 0.5s ease;
+  }
+  @keyframes pop { 0% { transform: scale(0); } 70% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+  /* 賓果拼盤 */
+  .card { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 16px auto; max-width: 380px; }
+  .cell {
+    aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.9); color: #333;
+    border-radius: 12px; font-size: 1.4em; font-weight: bold;
+    position: relative; transition: 0.3s;
+  }
+  .cell.marked { background: #c8f7dc; }
+  .cell.marked::after {
+    content: ""; position: absolute; inset: 6px;
+    border: 4px solid #e74c3c; border-radius: 50%;
+    animation: stamp 0.35s ease;
+  }
+  @keyframes stamp { 0% { transform: scale(2.2); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+  .cell.winline { background: #ffd23f; }
+  .cell.winline::after { border-color: #e67e22; border-width: 5px; }
+
+  .bingo-banner {
+    font-size: 2.2em; font-weight: 900; color: #ffd23f;
+    text-shadow: 0 0 20px rgba(255,210,63,0.8);
+    animation: pop 0.6s ease; margin: 10px 0;
+  }
+  .badge {
+    display: inline-block; background: rgba(0,0,0,0.3);
+    padding: 4px 12px; border-radius: 999px; font-size: 0.8em; margin-bottom: 10px;
+  }
+  .room-badge {
+    display: inline-block; background: rgba(255,210,63,0.22);
+    border: 1px solid rgba(255,210,63,0.6); color: #ffd23f;
+    padding: 4px 12px; border-radius: 999px; font-size: 0.85em;
+    font-weight: bold; margin: 0 4px 10px;
+  }
+  .settings { margin: 14px 0; display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .notice {
+    background: rgba(0,0,0,0.35); border: 1px solid rgba(255,210,63,0.6);
+    border-radius: 14px; padding: 16px; text-align: left; font-size: 0.92em; line-height: 1.6;
+  }
+  .notice code {
+    background: rgba(255,255,255,0.18); padding: 2px 6px; border-radius: 6px; font-family: monospace;
+  }
+  .conn-dot {
+    display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+    background: #2ecc71; margin-right: 6px; vertical-align: middle;
+  }
+  .conn-dot.offline { background: #ff6b6b; }
+</style>
+</head>
+<body>
+
+<!-- ============ 尚未設定 Supabase 提示 ============ -->
+<div class="panel" id="configView" style="display:none">
+  <div class="badge">⚙️ 初始設定</div>
+  <h1>尚未設定 Supabase 連線資訊</h1>
+  <div class="sub">請先編輯 <code>BingoServer/index.html</code> 頂端的 Supabase 設定再重新整理。</div>
+  <div class="notice">
+    1. 前往 Supabase Dashboard → <b>Project Settings → API</b>。<br>
+    2. 複製 <b>Project URL</b> 與 <b>anon / publishable key</b>。<br>
+    3. 填入本檔案內的 <code>SUPABASE_URL</code> 與 <code>SUPABASE_ANON_KEY</code>。<br>
+    4. 到 Supabase <b>SQL Editor</b> 執行 <code>supabase_setup.sql</code> 建立資料表與 Realtime。
+  </div>
+</div>
+
+<!-- ============ 錯誤提示（例如房間不存在） ============ -->
+<div class="panel" id="errorView" style="display:none">
+  <div class="badge">⚠️ 連線提示</div>
+  <h1 id="errorTitle">發生錯誤</h1>
+  <div class="sub" id="errorMsg"></div>
+  <button onclick="location.href = location.href.split(/[?#]/)[0]">🏠 回到主持人首頁</button>
+</div>
+
+<!-- ============ 主持人頁面 ============ -->
+<div class="panel" id="hostView" style="display:none">
+  <div>
+    <span class="badge"><span class="conn-dot" id="hostDot"></span>🎙️ 主持人控制台</span>
+    <span class="room-badge" id="hostRoomCode">房號：—</span>
+  </div>
+  <h1 id="hostTitle">5x5 賓果遊戲</h1>
+  <div class="sub" id="hostSub"></div>
+
+  <!-- 大廳階段 -->
+  <div id="lobbyUI">
+    <div class="sub">📱 掃描 QR Code 輸入名字即可加入</div>
+    <div id="qrcode"></div>
+    <div class="join-url" id="joinUrl"></div>
+    <div class="btn-row" style="margin-top:0; margin-bottom:12px">
+      <button class="secondary" id="copyLinkBtn">📋 複製加入連結</button>
+      <button class="secondary" id="newRoomBtn">🆕 建立新房間</button>
+    </div>
+    <div class="plist" id="hostPlayers"></div>
+    <div class="settings">
+      <label>🏆 賓果獎人數：</label>
+      <input type="number" id="targetInput" min="1" value="1" style="width:80px">
+    </div>
+    <div class="btn-row">
+      <button id="startBtn">▶ 遊戲開始</button>
+      <button class="danger" id="resetBtn">🔄 清空重來</button>
+    </div>
+  </div>
+
+  <!-- 遊戲階段 -->
+  <div id="gameUI" style="display:none">
+    <div class="big-draw" id="lastDraw">—</div>
+    <div class="numgrid" id="drawGrid"></div>
+    <button id="drawBtn">🎲 抽一個號碼</button>
+    <div class="sub" id="drawCount" style="margin-top:10px"></div>
+    <h3 style="margin-top:14px">🎉 賓果玩家（<span id="winCount">0</span>/<span id="winTarget">0</span>）</h3>
+    <div class="winners" id="winnersList"></div>
+    <div id="endMsg" style="display:none" class="bingo-banner">🏁 遊戲結束！</div>
+    <div class="btn-row">
+      <button class="danger" id="resetBtn2">🔄 重新開局</button>
+      <button class="secondary" id="newRoomBtn2">🆕 建立新房間</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 玩家頁面 ============ -->
+<div class="panel" id="playerView" style="display:none">
+  <div>
+    <span class="badge" id="pBadge">🎮 玩家</span>
+    <span class="room-badge" id="playerRoomCode">房號：—</span>
+  </div>
+  <!-- 加入表單 -->
+  <div id="joinUI">
+    <h1>加入賓果遊戲</h1>
+    <div class="sub" id="joinSub">請輸入你的名字</div>
+    <input type="text" id="nameInput" placeholder="你的名字" maxlength="12">
+    <br><br>
+    <button id="joinBtn">🙋 加入</button>
+  </div>
+  <!-- 拼盤 -->
+  <div id="cardUI" style="display:none">
+    <h1 id="playerName"></h1>
+    <div class="sub" id="playerStatus"></div>
+    <div class="card" id="bingoCard"></div>
+    <div id="playerBingoBanner" style="display:none" class="bingo-banner">🎉 BINGO！🎉</div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Supabase 設定（請替換為你自己的專案資訊）
+   ============================================================ */
+const SUPABASE_URL = 'https://eohfqafqlzgrxehxalrn.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_iWBc2PGYykn4vTSJZ9PTUQ_jabYl8Gn';
+
+/* ============================================================
+   狀態與工具函式
+   ============================================================ */
+const params = new URLSearchParams(location.search);
+const isPlayer = params.has('play');
+let roomId = (params.get('room') || '').trim().toUpperCase();
+
+let sb = null;
+let roomState = null;
+let playersList = [];
+let busy = false;
+
+function isConfigured() {
+  return SUPABASE_URL.startsWith('http') &&
+    !SUPABASE_URL.includes('YOUR_SUPABASE_URL') &&
+    SUPABASE_ANON_KEY.length > 20 &&
+    !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON_KEY');
+}
+
+function genRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function allNums() { return Array.from({ length: 25 }, (_, i) => i + 1); }
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function makeCard() { return shuffle(allNums()); }
+
+function cardIsValid(card) {
+  return Array.isArray(card) && card.length === 25 &&
+    new Set(card).size === 25 &&
+    card.every(n => Number.isInteger(n) && n >= 1 && n <= 25);
+}
+
+function esc(t) {
+  return String(t).replace(/[&<>"]/g,
+    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function findWinLine(card, drawnSet) {
+  const marked = card.map(n => drawnSet.has(n));
+  const lines = [];
+  for (let r = 0; r < 5; r++) lines.push([...Array(5)].map((_, c) => r * 5 + c));
+  for (let c = 0; c < 5; c++) lines.push([...Array(5)].map((_, r) => r * 5 + c));
+  lines.push([0, 6, 12, 18, 24]);
+  lines.push([4, 8, 12, 16, 20]);
+  return lines.find(line => line.every(i => marked[i])) || null;
+}
+
+/* 每個瀏覽器分頁的身分（依房間獨立，避免不同房間衝突） */
+function getMyPlayerId() {
+  let token = sessionStorage.getItem('bingo55_token');
+  if (!token) {
+    token = 'p' + Math.random().toString(36).slice(2, 10);
+    sessionStorage.setItem('bingo55_token', token);
+  }
+  return `${roomId}_${token}`;
+}
+
+function showError(title, msg) {
+  document.getElementById('hostView').style.display = 'none';
+  document.getElementById('playerView').style.display = 'none';
+  document.getElementById('errorView').style.display = 'block';
+  document.getElementById('errorTitle').textContent = title;
+  document.getElementById('errorMsg').textContent = msg;
+}
+
+/* ============================================================
+   Supabase 資料存取
+   ============================================================ */
+async function ensureRoomExists() {
+  const { data, error } = await sb
+    .from('bingo_rooms')
+    .select('*')
+    .eq('id', roomId)
+    .maybeSingle();
+  if (error) throw error;
+  if (data) return data;
+
+  const { data: created, error: insertErr } = await sb
+    .from('bingo_rooms')
+    .insert({ id: roomId, phase: 'lobby', drawn: [], last_drawn: null, target: 1 })
+    .select()
+    .single();
+  if (insertErr) throw insertErr;
+  return created;
+}
+
+async function fetchRoomAndPlayers() {
+  const [roomRes, playersRes] = await Promise.all([
+    sb.from('bingo_rooms').select('*').eq('id', roomId).maybeSingle(),
+    sb.from('bingo_players').select('*').eq('room_id', roomId).order('created_at', { ascending: true })
+  ]);
+  if (roomRes.error) throw roomRes.error;
+  if (playersRes.error) throw playersRes.error;
+
+  roomState = roomRes.data;
+  playersList = playersRes.data || [];
+  render();
+}
+
+function subscribeRealtime() {
+  const channel = sb
+    .channel(`bingo-room-${roomId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'bingo_rooms', filter: `id=eq.${roomId}` },
+      () => fetchRoomAndPlayers().catch(console.warn)
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'bingo_players', filter: `room_id=eq.${roomId}` },
+      () => fetchRoomAndPlayers().catch(console.warn)
+    )
+    .subscribe(status => {
+      const dot = document.getElementById('hostDot');
+      if (dot) dot.classList.toggle('offline', status !== 'SUBSCRIBED');
+    });
+  return channel;
+}
+
+/* ============================================================
+   畫面渲染
+   ============================================================ */
+function render() {
+  if (!roomState) {
+    if (isPlayer) {
+      showError('找不到這個房間', `房間代碼「${roomId || '未提供'}」不存在或尚未建立，請重新掃描主持人的 QR Code。`);
+    }
+    return;
+  }
+  if (isPlayer) renderPlayer();
+  else renderHost();
+}
+
+function renderHost() {
+  document.getElementById('hostView').style.display = 'block';
+  document.getElementById('hostRoomCode').textContent = `房號：${roomId}`;
+
+  const baseURL = location.href.split(/[?#]/)[0];
+  const joinURL = `${baseURL}?play=1&room=${encodeURIComponent(roomId)}`;
+  document.getElementById('joinUrl').textContent = joinURL;
+
+  const qrBox = document.getElementById('qrcode');
+  if (qrBox.dataset.url !== joinURL) {
+    qrBox.innerHTML = '';
+    qrBox.dataset.url = joinURL;
+    if (typeof QRCode !== 'undefined') {
+      new QRCode(qrBox, { text: joinURL, width: 170, height: 170 });
+    } else {
+      qrBox.textContent = joinURL;
+    }
+  }
+
+  const players = playersList;
+  const winners = players.filter(p => p.bingo);
+  const drawn = roomState.drawn || [];
+
+  if (roomState.phase === 'lobby') {
+    document.getElementById('lobbyUI').style.display = 'block';
+    document.getElementById('gameUI').style.display = 'none';
+    document.getElementById('hostSub').textContent =
+      `🕓 大廳中 —— 等待玩家加入…（已加入 ${players.length} 人）`;
+    document.getElementById('hostPlayers').innerHTML =
+      players.length
+        ? players.map(p => `<span class="ptag">${esc(p.name)}</span>`).join('')
+        : '<span class="sub">（尚無玩家，請等人掃描 QR Code）</span>';
+    document.getElementById('startBtn').disabled = players.length === 0 || busy;
+  } else {
+    document.getElementById('lobbyUI').style.display = 'none';
+    document.getElementById('gameUI').style.display = 'block';
+    const drawnSet = new Set(drawn);
+
+    document.getElementById('hostSub').innerHTML =
+      (roomState.last_drawn ? `🎯 目前抽出：<b style="color:#ffd23f">${roomState.last_drawn}</b>　` : '') +
+      (roomState.phase === 'ended' ? '🏁 遊戲已結束' : '🎲 遊戲進行中');
+
+    document.getElementById('drawGrid').innerHTML = allNums()
+      .map(n => `<div class="numcell ${drawnSet.has(n) ? 'drawn' : ''}">${n}</div>`)
+      .join('');
+    document.getElementById('lastDraw').textContent = roomState.last_drawn ?? '—';
+    document.getElementById('drawCount').textContent = `已抽出 ${drawn.length} / 25 個號碼`;
+
+    const remain = allNums().filter(n => !drawnSet.has(n));
+    document.getElementById('drawBtn').disabled =
+      busy || roomState.phase === 'ended' || remain.length === 0;
+
+    document.getElementById('winCount').textContent = winners.length;
+    document.getElementById('winTarget').textContent = roomState.target;
+    document.getElementById('winnersList').innerHTML =
+      winners.map(p => `<span class="wtag">🏆 ${esc(p.name)}</span>`).join('');
+    document.getElementById('endMsg').style.display =
+      roomState.phase === 'ended' ? 'block' : 'none';
+  }
+}
+
+function renderPlayer() {
+  document.getElementById('playerView').style.display = 'block';
+  document.getElementById('playerRoomCode').textContent = `房號：${roomId}`;
+
+  const myPlayerId = getMyPlayerId();
+  const me = playersList.find(p => p.id === myPlayerId) || null;
+  const savedName = sessionStorage.getItem('bingo55_name');
+
+  if (!me) {
+    document.getElementById('joinUI').style.display = 'block';
+    document.getElementById('cardUI').style.display = 'none';
+    const input = document.getElementById('nameInput');
+    if (savedName && !input.value) input.value = savedName;
+    document.getElementById('joinSub').textContent =
+      roomState.phase === 'lobby'
+        ? '請輸入你的名字'
+        : '⚠️ 遊戲已開始，送出名字即可加入（使用目前抽號進度）';
+    return;
+  }
+
+  document.getElementById('joinUI').style.display = 'none';
+  document.getElementById('cardUI').style.display = 'block';
+
+  const drawn = roomState.drawn || [];
+  const drawnSet = new Set(drawn);
+  const winLine = me.bingo ? findWinLine(me.card, drawnSet) : null;
+  const winIdx = new Set(winLine || []);
+
+  document.getElementById('playerName').textContent = '🎮 ' + me.name;
+  document.getElementById('pBadge').textContent =
+    roomState.phase === 'lobby' ? '🕓 等待主持人開始…' :
+    roomState.phase === 'ended' ? '🏁 遊戲結束' : '🎲 進行中';
+
+  document.getElementById('bingoCard').innerHTML = me.card
+    .map((n, i) => {
+      const cls = winIdx.has(i) ? 'marked winline'
+                : drawnSet.has(n) ? 'marked' : '';
+      return `<div class="cell ${cls}">${n}</div>`;
+    }).join('');
+
+  document.getElementById('playerStatus').textContent =
+    roomState.phase === 'playing'
+      ? `已抽出 ${drawn.length}/25 個號碼` + (roomState.last_drawn ? `（最新：${roomState.last_drawn}）` : '')
+      : '';
+  document.getElementById('playerBingoBanner').style.display =
+    me.bingo ? 'block' : 'none';
+}
+
+/* ============================================================
+   主持人操作
+   ============================================================ */
+document.getElementById('copyLinkBtn').onclick = async () => {
+  const url = document.getElementById('joinUrl').textContent;
+  try {
+    await navigator.clipboard.writeText(url);
+    const btn = document.getElementById('copyLinkBtn');
+    btn.textContent = '✅ 已複製！';
+    setTimeout(() => { btn.textContent = '📋 複製加入連結'; }, 1500);
+  } catch {
+    prompt('請手動複製加入連結：', url);
+  }
+};
+
+function createNewRoom() {
+  const nextRoom = genRoomCode();
+  location.href = `${location.href.split(/[?#]/)[0]}?room=${nextRoom}`;
+}
+document.getElementById('newRoomBtn').onclick = createNewRoom;
+document.getElementById('newRoomBtn2').onclick = createNewRoom;
+
+document.getElementById('startBtn').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  renderHost();
+  try {
+    await fetchRoomAndPlayers();
+    const target = Math.max(1, parseInt(document.getElementById('targetInput').value, 10) || 1);
+
+    // 重新發牌給每位已加入的玩家
+    await Promise.all(
+      playersList.map(p =>
+        sb.from('bingo_players')
+          .update({ card: makeCard(), bingo: false })
+          .eq('id', p.id)
+      )
+    );
+
+    const { error } = await sb
+      .from('bingo_rooms')
+      .update({
+        phase: 'playing',
+        target,
+        drawn: [],
+        last_drawn: null,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', roomId);
+    if (error) throw error;
+    await fetchRoomAndPlayers();
+  } catch (e) {
+    alert('開始遊戲失敗：' + e.message);
+  } finally {
+    busy = false;
+    renderHost();
+  }
+};
+
+document.getElementById('drawBtn').onclick = async () => {
+  if (busy) return;
+  busy = true;
+  renderHost();
+  try {
+    await fetchRoomAndPlayers();
+    if (!roomState || roomState.phase !== 'playing') return;
+
+    const drawn = [...(roomState.drawn || [])];
+    const drawnSet = new Set(drawn);
+    const remain = allNums().filter(n => !drawnSet.has(n));
+    if (!remain.length) return;
+
+    const pick = remain[Math.floor(Math.random() * remain.length)];
+    drawn.push(pick);
+    const nextDrawnSet = new Set(drawn);
+
+    const newWinners = playersList.filter(
+      p => !p.bingo && cardIsValid(p.card) && findWinLine(p.card, nextDrawnSet)
+    );
+
+    if (newWinners.length) {
+      await Promise.all(
+        newWinners.map(p =>
+          sb.from('bingo_players').update({ bingo: true }).eq('id', p.id)
+        )
+      );
+    }
+
+    const totalWinners = playersList.filter(p => p.bingo).length + newWinners.length;
+    const nextPhase = totalWinners >= roomState.target ? 'ended' : 'playing';
+
+    const { error } = await sb
+      .from('bingo_rooms')
+      .update({
+        drawn,
+        last_drawn: pick,
+        phase: nextPhase,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', roomId);
+    if (error) throw error;
+    await fetchRoomAndPlayers();
+  } catch (e) {
+    alert('抽號失敗：' + e.message);
+  } finally {
+    busy = false;
+    renderHost();
+  }
+};
+
+async function resetGame() {
+  if (busy) return;
+  busy = true;
+  renderHost();
+  try {
+    const { error: delErr } = await sb
+      .from('bingo_players')
+      .delete()
+      .eq('room_id', roomId);
+    if (delErr) throw delErr;
+
+    const { error: updErr } = await sb
+      .from('bingo_rooms')
+      .update({
+        phase: 'lobby',
+        drawn: [],
+        last_drawn: null,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', roomId);
+    if (updErr) throw updErr;
+    await fetchRoomAndPlayers();
+  } catch (e) {
+    alert('重新開局失敗：' + e.message);
+  } finally {
+    busy = false;
+    renderHost();
+  }
+}
+document.getElementById('resetBtn').onclick = resetGame;
+document.getElementById('resetBtn2').onclick = resetGame;
+
+/* ============================================================
+   玩家操作
+   ============================================================ */
+document.getElementById('joinBtn').onclick = async () => {
+  if (busy) return;
+  const btn = document.getElementById('joinBtn');
+  const name = (document.getElementById('nameInput').value.trim() || '神秘玩家').slice(0, 12);
+  sessionStorage.setItem('bingo55_name', name);
+
+  busy = true;
+  btn.disabled = true;
+  try {
+    const myPlayerId = getMyPlayerId();
+    const existing = playersList.find(p => p.id === myPlayerId);
+    const card = existing && cardIsValid(existing.card) ? existing.card : makeCard();
+
+    const { error } = await sb
+      .from('bingo_players')
+      .upsert(
+        {
+          id: myPlayerId,
+          room_id: roomId,
+          name,
+          card,
+          bingo: existing ? existing.bingo : false
+        },
+        { onConflict: 'id' }
+      );
+    if (error) throw error;
+    await fetchRoomAndPlayers();
+  } catch (e) {
+    alert('加入失敗：' + e.message);
+  } finally {
+    busy = false;
+    btn.disabled = false;
+  }
+};
+
+document.getElementById('nameInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('joinBtn').click();
+});
+
+/* ============================================================
+   啟動流程
+   ============================================================ */
+async function init() {
+  if (!isConfigured()) {
+    document.getElementById('configView').style.display = 'block';
+    return;
+  }
+
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  if (!isPlayer) {
+    if (!roomId) {
+      roomId = genRoomCode();
+      history.replaceState(null, '', `?room=${encodeURIComponent(roomId)}`);
+    }
+    try {
+      await ensureRoomExists();
+    } catch (e) {
+      showError('無法建立房間', '請確認 Supabase SQL 腳本與 API Key 設定是否正確。\n' + e.message);
+      return;
+    }
+  } else if (!roomId) {
+    showError('缺少房間代碼', '請掃描主持人畫面上的 QR Code 或使用完整加入連結。');
+    return;
+  }
+
+  try {
+    await fetchRoomAndPlayers();
+  } catch (e) {
+    showError('讀取遊戲狀態失敗', e.message);
+    return;
+  }
+
+  subscribeRealtime();
+
+  // 保底同步：避免手機鎖屏休眠後 WebSocket 暫時斷線漏接事件
+  setInterval(() => {
+    if (!document.hidden) fetchRoomAndPlayers().catch(console.warn);
+  }, 5000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) fetchRoomAndPlayers().catch(console.warn);
+  });
+}
+
+init();
+</script>
+</body>
+</html>
