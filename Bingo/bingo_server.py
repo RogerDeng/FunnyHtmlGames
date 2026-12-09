@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """bingo_server.py — Serve bingo.html + 提供共用的 /api/state"""
-import http.server, socketserver, json, os, threading
+import http.server, socketserver, socket, json, os, threading
 
 PORT = 8888
 STATE_FILE = 'bingo_state.json'
@@ -53,7 +53,18 @@ class Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
 
+def get_lan_ip():
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(('8.8.8.8', 80))
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
 if __name__ == '__main__':
-    with Server(('192.168.101.196', PORT), Handler) as httpd:
-        print(f'Bingo server: http://192.168.101.196:{PORT}/bingo.html')
+    with Server(('0.0.0.0', PORT), Handler) as httpd:
+        print(f'Bingo server (本機): http://localhost:{PORT}/bingo.html')
+        lan_ip = get_lan_ip()
+        if lan_ip:
+            print(f'Bingo server (區網): http://{lan_ip}:{PORT}/bingo.html')
         httpd.serve_forever()
